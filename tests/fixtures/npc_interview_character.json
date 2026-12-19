@@ -1,0 +1,371 @@
+{
+ "schema_version": 1,
+ "id": "d5affa8b-748b-4f0c-96e8-ce6ea4986d71",
+ "kind": "character",
+ "title": "Shape check",
+ "status": "asking",
+ "aspects": {
+  "name": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "role": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "appearance": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "personality": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "speech": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "goals": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "first_line": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "pronouns": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "age": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "background": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "secrets": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "people": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "agency": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "example_lines": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "hair": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "eyes": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "build": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "face": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "clothing": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "setting": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  },
+  "tags": {
+   "status": "open",
+   "value": null,
+   "note": ""
+  }
+ },
+ "turns": [
+  {
+   "role": "ai",
+   "text": "Let's make an NPC for your cast. If you have notes or an old description, add them as documents and I'll use them; then I'll ask about whatever is still missing.",
+   "options": [],
+   "aspect": "",
+   "at": "2026-12-14T11:13:35.488092"
+  }
+ ],
+ "sources": [],
+ "current": "",
+ "deeper": false,
+ "context": {},
+ "working": "",
+ "created_at": "2026-12-14T11:13:35.488076",
+ "updated_at": "2026-12-14T11:13:35.488084",
+ "kind_label": "a character",
+ "aspect_list": [
+  {
+   "key": "name",
+   "label": "Name",
+   "hint": "What they are called.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 600,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "role",
+   "label": "Role in the story",
+   "hint": "Who they are to the story: a job, a place in the world, why they matter.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "appearance",
+   "label": "Appearance",
+   "hint": "How they look: build, face, hair, clothes, one detail people remember.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 400,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "personality",
+   "label": "Personality",
+   "hint": "Temperament and habits: how they treat people, what they care about.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 500,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "speech",
+   "label": "Way of speaking",
+   "hint": "How they talk: short or long sentences, accent, favourite words, formal or not.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 300,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "goals",
+   "label": "What they want",
+   "hint": "Their goals and motivations, a few short items.",
+   "required": true,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 600,
+   "max_items": 5,
+   "invent": true
+  },
+  {
+   "key": "first_line",
+   "label": "First line",
+   "hint": "How they greet someone new, as they would say it.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 400,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "pronouns",
+   "label": "Pronouns",
+   "hint": "she/her, he/him, they/them\u2026",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 40,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "age",
+   "label": "Age",
+   "hint": "An age or a range; free text.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 60,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "background",
+   "label": "Background",
+   "hint": "Where they come from and what shaped them.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 800,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "secrets",
+   "label": "Secrets",
+   "hint": "Things they hide. Only the game master sees these.",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 300,
+   "max_items": 4,
+   "invent": true
+  },
+  {
+   "key": "people",
+   "label": "People they know",
+   "hint": "Others in their life, one per line as: Name - relation - how they feel about them.",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 8,
+   "invent": true
+  },
+  {
+   "key": "agency",
+   "label": "How they act",
+   "hint": "Do they start things, and do they push back?",
+   "required": false,
+   "shape": "choice",
+   "choices": [
+    "Starts things and argues back",
+    "Starts things, goes along with you",
+    "Responds, but argues back",
+    "Follows your lead"
+   ],
+   "max_chars": 600,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "example_lines",
+   "label": "Things they'd say",
+   "hint": "A few lines in their own voice, to show how they talk.",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 5,
+   "invent": true
+  },
+  {
+   "key": "hair",
+   "label": "Hair",
+   "hint": "Their hair as it looks: colour, length, style. A few words.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "eyes",
+   "label": "Eyes",
+   "hint": "Their eyes: colour, and anything striking about them. A few words.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "build",
+   "label": "Build",
+   "hint": "Height and build: tall, stocky, wiry, slight\u2026 A few words.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "face",
+   "label": "Face",
+   "hint": "Their face and skin: marks, scars, beard, expression lines. A few words.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "clothing",
+   "label": "Clothing",
+   "hint": "What they usually wear, as one could draw it.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "setting",
+   "label": "Usual place",
+   "hint": "Where they are usually seen, as a picture's background: a room, a street, a deck.",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "tags",
+   "label": "Tags",
+   "hint": "A few words to find them by: genre, mood, role.",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 30,
+   "max_items": 6,
+   "invent": true
+  }
+ ],
+ "review": null,
+ "imported": null
+}

@@ -1,0 +1,14 @@
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+httpx>=0.25.0
+pydantic>=2.0.0
+python-multipart>=0.0.6
+aiofiles>=23.0.0
+pillow>=10.0.0
+# The new page (PYTINCTURE_PLAN.md). wapyt is built in the Containerfile (not on PyPI).
+pytincture==1.0.0
+# Create with AI (#62): read PDF source documents. Pure Python, no system libraries.
+pypdf>=4.0
+# Sign-in through jp-auth (services/jp_auth.py, WHIMSY_SERVICES_PLAN.md S-3). Not on PyPI: the Containerfile
+# installs JotunheimPress/bifrost (pinned), and a dev venv uses the checkout:
+#   uv pip install --python .venv/bin/python -e "../bifrost[fastapi]"     # [server] too, for tests/fake_auth.py

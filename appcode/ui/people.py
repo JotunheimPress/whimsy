@@ -1,0 +1,661 @@
+"""Personas and Presets — two library screens with Ember-style editors in modals.
+
+* **Personas**: who you are in a chat. A grid of persona cards (portrait, name, role,
+  "active" badge, how many chats), and Import (persona JSON: services.persona_io). The
+  editor sets who you are (name, role, pronouns, age, origin, family), looks, character
+  (description, background, personality, abilities, limitations), secrets only the narrator
+  sees, who writes you (Persona.control + guard), how you write, and "make active"; Export
+  downloads it. The active one is also switched from the rail.
+* **Presets**: reusable starting points for scenario chats — the relationship's eight
+  numbers, an optional character/persona pairing, an opening scene, the style its chats
+  start in, its own scene buttons, people and world notes. Used from a character's profile →
+  Scenario…
+"""
+from __future__ import annotations
+
+import js
+from pyodide.ffi import create_once_callable
+
+from wapyt import message
+
+from bff.people import People
+from ui.common import (Listeners, Modal, attr, avatar_html, beat_row, by_id, closest, esc, failed,
+                       lore_row, persona_url, person_row, read_beats, read_lore, read_people,
+                       spawn, toast)
+
+PRESET_SLIDERS = [
+    ("power_dynamic", "Power dynamic", -100, 100, "◀ you hold power · they hold power ▶"),
+    ("social_acceptance", "Social acceptance", 0, 100, "0 taboo · 100 accepted"),
+    ("affection", "Affection", 0, 100, ""),
+    ("trust", "Trust", 0, 100, ""),
+    ("attraction", "Attraction", 0, 100, ""),
+    ("tension", "Tension", 0, 100, ""),
+    ("emotional_intimacy", "Emotional intimacy", 0, 100, ""),
+    ("physical_willingness", "Physical willingness", 0, 100, ""),
+]
+
+
+class PersonasView:
+    def __init__(self, app, arg: str = "") -> None:
+        self.app = app
+        self.open_id = arg                       # #/personas/<id> opens that persona's editor (#63)
+        self.root = None
+        self.data: dict = {}
+        self.listeners = Listeners()
+        self.editor = None
+
+    def mount(self, root) -> None:
+        self.root = root
+        root.innerHTML = '<div class="pt-chat-loading"><span class="pt-spin"></span></div>'
+        self.listeners.on(root, "click", self._on_click)
+        self.listeners.on(root, "change", self._on_change)
+        spawn(self.load(), "personas")
+
+    def unmount(self) -> None:
+        self.listeners.clear()
+        if self.editor is not None:
+            self.editor.modal.close()
+        self.root = None
+
+    async def load(self) -> None:
+        r = await People().personas()
+        if self.root is None or failed(r, "list your personas"):
+            return
+        self.data = r
+        self.stamp = str(js.Date.now())          # personas have no updated_at: bust per load
+        self.render()
+        if self.open_id:
+            p = next((x for x in r.get("personas") or [] if x["id"] == self.open_id), None)
+            self.open_id = ""
+            if p and self.editor is None:
+                self.editor = PersonaEditor(self, p)
+
+    def render(self) -> None:
+        cards = []
+        for p in self.data.get("personas") or []:
+            url = persona_url(p["id"]) + f"?v={self.stamp}" if p.get("has_portrait") else ""
+            active = p["id"] == self.data.get("active")
+            cards.append(
+                f'<article class="pt-pcard{" on" if active else ""}" data-edit="{esc(p["id"])}" tabindex="0">'
+                + avatar_html(p["name"], url, 72)
+                + f'<b>{esc(p["name"])}</b><span>{esc(p.get("title") or "")}</span>'
+                f'<small>{p.get("chats", 0)} chat{"s" if p.get("chats", 0) != 1 else ""}</small>'
+                + ('<span class="pt-tag">active</span>' if active else
+                   f'<button class="pt-btn small" data-use="{esc(p["id"])}">Use</button>')
+                + '</article>')
+        self.root.innerHTML = (
+            '<div class="pt-page"><div class="pt-studio-head"><div><div class="pt-kicker">who you are in a chat</div>'
+            '<h1 class="pt-h1">Your <em>personas</em></h1></div>'
+            '<div class="pt-studio-headbtns"><label class="pt-btn"><i class="mdi mdi-file-import-outline"></i>Import'
+            '<input type="file" id="pe-import" accept=".json,application/json" hidden></label>'
+            '<button class="pt-btn" data-ai="1" title="The AI asks about who they are, one question at a time">'
+            '<i class="mdi mdi-creation"></i>Make one with AI</button>'
+            '<button class="pt-btn primary" data-new="1">'
+            '<i class="mdi mdi-plus"></i>New persona</button></div></div>'
+            '<p class="pt-lead">Characters see the active persona as {{user}}: its name, role and background. '
+            'Relationships and memories are kept per character <em>and</em> persona.</p>'
+            + ('<p class="pt-note-warn"><i class="mdi mdi-account-alert-outline"></i><span>No persona is in use. '
+               'Press <b>Use</b> on one to start a chat.</span></p>' if cards and not self.data.get("active") else '')
+            + f'<div class="pt-pgrid">{"".join(cards)}</div>'
+            + ('' if cards else '<div class="pt-empty">No personas yet. Make one to start chatting: '
+               'it is who the characters talk to.</div>')
+            + '</div>')
+
+    def _on_click(self, ev) -> None:
+        use = closest(ev, "[data-use]")
+        if use:
+            ev.stopPropagation()
+            spawn(self._use(attr(use, "data-use")), "use persona")
+            return
+        if closest(ev, "[data-new]"):
+            self.editor = PersonaEditor(self, None)
+            return
+        if closest(ev, "[data-ai]"):
+            from ui.creator import start_ai
+            spawn(start_ai(self.app, "player_character"), "make a persona with AI")
+            return
+        card = closest(ev, "[data-edit]")
+        if card:
+            p = next((x for x in self.data.get("personas") or [] if x["id"] == attr(card, "data-edit")), None)
+            if p:
+                self.editor = PersonaEditor(self, p)
+
+    def _on_change(self, ev) -> None:
+        inp = ev.target
+        if attr(inp, "id") != "pe-import" or not inp.files.length:
+            return
+        reader = js.FileReader.new()
+
+        def loaded(*_):
+            spawn(self._import(str(reader.result)), "import persona")
+        reader.addEventListener("load", create_once_callable(loaded))
+        reader.readAsText(inp.files.item(0))
+        inp.value = ""                           # the same file again re-imports
+
+    async def _import(self, text: str) -> None:
+        r = await People().import_personas(text)
+        if failed(r, "import that file"):
+            return
+        names = r.get("names") or []
+        toast(("Imported " + ", ".join(names) + ".") if len(names) < 4 else f"Imported {len(names)} personas.",
+              "success")
+        await self.app.refresh()
+        await self.load()
+
+    async def _use(self, pid: str) -> None:
+        from bff.shell import Shell
+
+        r = await Shell().use_persona(pid)
+        if failed(r, "switch persona"):
+            return
+        await self.app.refresh()
+        await self.load()
+
+
+def _secret_row(sec: dict) -> str:
+    """One secret: the text, and its id kept on the row so an edit keeps it."""
+    sid = sec.get("id") or ""
+    hint = (f"What it is (imported as “{sid}”)" if sid and not sec.get("text")
+            else "Something true about you that the story keeps hidden")
+    return (f'<div class="pt-rep-row" data-rep="secret" data-sid="{esc(sid)}"><div class="pt-beat-top">'
+            f'<textarea rows="2" maxlength="400" data-secret="text" placeholder="{esc(hint)}">'
+            f'{esc(sec.get("text") or "")}</textarea>'
+            '<button class="pt-mbtn" data-rm="1" title="Remove"><i class="mdi mdi-close"></i></button></div></div>')
+
+
+def _download_json(name: str, data: dict) -> None:
+    import json
+
+    a = js.document.createElement("a")
+    a.href = "data:application/json;charset=utf-8," + str(js.encodeURIComponent(json.dumps(data, indent=2)))
+    a.download = ("".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in name).strip() or "persona") + ".json"
+    js.document.body.appendChild(a)
+    a.click()
+    a.remove()
+
+
+class PersonaEditor:
+    def __init__(self, view: PersonasView, p) -> None:
+        self.view = view
+        self.p = p or {}
+        self.portrait = ""
+        self.remove = False
+        new = not p
+        url = persona_url(self.p["id"]) if self.p.get("has_portrait") else ""
+        ctl = self.p.get("control") or {}
+
+        def line(fid: str, label: str, key: str, cap: int, ph: str) -> str:
+            return (f'<label>{label}<input type="text" id="{fid}" maxlength="{cap}" '
+                    f'value="{esc(self.p.get(key) or "")}" placeholder="{esc(ph)}"></label>')
+
+        def box(fid: str, label: str, key: str, rows: int, cap: int, ph: str = "") -> str:
+            return (f'<label>{label}<textarea id="{fid}" rows="{rows}" maxlength="{cap}" '
+                    f'placeholder="{esc(ph)}">{esc(self.p.get(key) or "")}</textarea></label>')
+
+        def check(fid: str, on, text: str) -> str:
+            return (f'<label class="pt-check plain"><input type="checkbox" id="{fid}"'
+                    f'{" checked" if on else ""}>{text}</label>')
+
+        self.modal = Modal(
+            '<div class="pt-form pt-pad">'
+            f'<h2>{"New persona" if new else "Edit " + esc(self.p.get("name"))}</h2>'
+            '<div class="pt-portrait-row"><div id="pe-ava">' + avatar_html(self.p.get("name") or "?", url, 72) + '</div>'
+            '<div class="pt-portrait-btns"><label class="pt-btn small"><i class="mdi mdi-image-plus"></i>Choose portrait'
+            '<input type="file" id="pe-file" accept="image/*" hidden></label>'
+            f'<button class="pt-btn small ghost" data-rmimg="1"{"" if url else " hidden"}>Remove</button></div></div>'
+            '<h3 class="pt-sub">Who you are</h3>'
+            f'<label>Name<input type="text" id="pe-name" value="{esc(self.p.get("name") or "")}" placeholder="What characters call you"></label>'
+            f'<label>Role / title<input type="text" id="pe-title" value="{esc(self.p.get("title") or "")}" placeholder="Ship captain"></label>'
+            f'<label>Pronouns<input type="text" id="pe-pronouns" maxlength="40" value="{esc(self.p.get("pronouns") or "")}" '
+            'placeholder="she/her, he/him, they/them…" list="pe-pronoun-list">'
+            '<datalist id="pe-pronoun-list"><option value="she/her"><option value="he/him"><option value="they/them"></datalist>'
+            '</label><p class="pt-dim pt-open-tip">Pronouns: how characters and the narrator refer to you. Blank: by name only.</p>'
+            '<div class="pt-row2">'
+            + line("pe-age", "Age", "age", 100, "17, or born 1977")
+            + line("pe-origin", "From", "origin", 100, "Boston; American")
+            + '</div>'
+            + line("pe-family", "Family", "family", 100, "Eldest son of House Halden")
+            + '<h3 class="pt-sub">Looks</h3>'
+            f'<label>Appearance<input type="text" id="pe-look" maxlength="200" value="{esc(self.p.get("appearance") or "")}" '
+            'placeholder="Tall, rain-soaked greatcoat, scar across the left brow"></label>'
+            '<p class="pt-dim pt-open-tip">So characters and the narrator describe you the same way every time.</p>'
+            '<h3 class="pt-sub">Character</h3>'
+            f'<label>Description<textarea id="pe-desc" rows="3">{esc(self.p.get("description") or "")}</textarea></label>'
+            f'<label>Background<textarea id="pe-bg" rows="4">{esc(self.p.get("background") or "")}</textarea></label>'
+            + box("pe-personality", "Personality", "personality", 2, 300, "Kind, curious, quietly confident")
+            + box("pe-abilities", "Abilities", "abilities", 2, 400, "Instinctive spellcraft, a little wandless magic")
+            + box("pe-limits", "Limitations", "limitations", 2, 300, "Needs practice and focus; can't break the laws of magic")
+            + '<p class="pt-dim pt-open-tip">These tell the story who you are. They never decide for you: '
+            'what you say and do is always yours.</p>'
+            '<h3 class="pt-sub">Secrets <small>only the narrator knows, up to ten</small></h3>'
+            '<p class="pt-dim pt-open-tip">The narrator may hint at them with small, unexplained signs, '
+            'but never reveals them. Characters don’t know them.</p>'
+            f'<div class="pt-rep" id="pe-secrets">{"".join(_secret_row(x) for x in self.p.get("secrets") or [])}</div>'
+            '<button class="pt-btn small" data-add-secret="1"><i class="mdi mdi-plus"></i>Add a secret</button>'
+            '<h3 class="pt-sub">Who writes you</h3>'
+            '<p class="pt-dim pt-open-tip">Off: only you write what you do, say and think (the default). '
+            'On: characters may write that part for you, briefly, never a choice.</p>'
+            + check("pe-c-actions", ctl.get("actions"), "They may write my small actions")
+            + check("pe-c-dialogue", ctl.get("dialogue"), "They may write my spoken lines")
+            + check("pe-c-thoughts", ctl.get("thoughts"), "They may write my thoughts and feelings")
+            + check("pe-guard", self.p.get("guard"), "Guard my character in new chats")
+            + '<p class="pt-dim pt-open-tip">Guard: after each reply, one extra check removes sentences '
+            'that write you anyway.</p>'
+            f'<label>How I write<input type="text" id="pe-style" maxlength="200" value="{esc(self.p.get("writing_style") or "")}" '
+            'placeholder="First person, present tense, terse and wry"></label>'
+            '<p class="pt-dim pt-open-tip">Write for me drafts your replies this way. Blank: it copies your earlier messages.</p>'
+            + check("pe-default", self.p.get("is_default") or (new and not view.data.get("personas")),
+                    "Make this the active persona")
+            + '<div class="pt-form-actions">'
+            + ('' if new else '<button class="pt-btn danger" data-delete="1">Delete</button>'
+               '<button class="pt-btn ghost" data-export="1"><i class="mdi mdi-download"></i>Export</button>'
+               '<span class="pt-flex"></span>')
+            + '<button class="pt-btn ghost" data-close="1">Cancel</button>'
+            '<button class="pt-btn primary" data-save="1">Save</button></div></div>', cls="pt-narrow")
+        panel = self.modal.panel
+        self.modal.listeners.on(panel, "click", self._on_click)
+        self.modal.listeners.on(panel.querySelector("#pe-file"), "change", self._pick)
+
+    def _pick(self, ev) -> None:
+        inp = ev.target
+        if not inp.files.length:
+            return
+        reader = js.FileReader.new()
+
+        def loaded(*_):
+            self.portrait = str(reader.result)
+            self.remove = False
+            self.modal.panel.querySelector("#pe-ava").innerHTML = avatar_html("?", self.portrait, 72)
+            self.modal.panel.querySelector("[data-rmimg]").hidden = False
+        # One-shot: frees itself after the load event (destroying a proxy from inside
+        # its own call fails).
+        reader.addEventListener("load", create_once_callable(loaded))
+        reader.readAsDataURL(inp.files.item(0))
+
+    def _on_click(self, ev) -> None:
+        if closest(ev, "[data-add-secret]"):
+            ev.preventDefault()
+            box = self.modal.panel.querySelector("#pe-secrets")
+            if box.children.length >= 10:
+                toast("Ten secrets at most.", "info")
+                return
+            box.insertAdjacentHTML("beforeend", _secret_row({}))
+            box.lastElementChild.querySelector("textarea").focus()
+            return
+        rm = closest(ev, "[data-rm]")
+        if rm:
+            ev.preventDefault()
+            rm.closest(".pt-rep-row").remove()
+            return
+        if closest(ev, "[data-export]"):
+            spawn(self._export(), "export persona")
+            return
+        if closest(ev, "[data-rmimg]"):
+            self.portrait, self.remove = "", True
+            self.modal.panel.querySelector("#pe-ava").innerHTML = avatar_html(self.p.get("name") or "?", "", 72)
+            self.modal.panel.querySelector("[data-rmimg]").hidden = True
+        elif closest(ev, "[data-save]"):
+            spawn(self._save(), "save persona")
+        elif closest(ev, "[data-delete]"):
+            spawn(self._delete(), "delete persona")
+
+    async def _save(self) -> None:
+        q = self.modal.panel.querySelector
+        fields = {"name": str(q("#pe-name").value).strip(), "title": str(q("#pe-title").value).strip(),
+                  "pronouns": " ".join(str(q("#pe-pronouns").value).split()),
+                  "description": str(q("#pe-desc").value).strip(), "background": str(q("#pe-bg").value).strip(),
+                  "appearance": " ".join(str(q("#pe-look").value).split()),
+                  "writing_style": " ".join(str(q("#pe-style").value).split()),
+                  "age": str(q("#pe-age").value).strip(), "origin": str(q("#pe-origin").value).strip(),
+                  "family": str(q("#pe-family").value).strip(),
+                  "personality": str(q("#pe-personality").value).strip(),
+                  "abilities": str(q("#pe-abilities").value).strip(),
+                  "limitations": str(q("#pe-limits").value).strip(),
+                  "secrets": [{"id": attr(row, "data-sid") or "",
+                               "text": " ".join(str(row.querySelector('[data-secret="text"]').value).split())}
+                              for row in self.modal.panel.querySelectorAll('[data-rep="secret"]')],
+                  "control": {"actions": bool(q("#pe-c-actions").checked),
+                              "dialogue": bool(q("#pe-c-dialogue").checked),
+                              "thoughts": bool(q("#pe-c-thoughts").checked)},
+                  "guard": bool(q("#pe-guard").checked),
+                  "is_default": bool(q("#pe-default").checked)}
+        r = await People().save_persona(self.p.get("id", ""), fields, self.portrait, self.remove)
+        if failed(r, "save the persona"):
+            return
+        self.modal.close()
+        toast(f"{fields['name']} saved.", "success")
+        await self.view.app.refresh()
+        await self.view.load()
+
+    async def _export(self) -> None:
+        secrets = bool(self.p.get("secrets")) and await message.confirm(
+            "Include its secrets in the file? Leave them out to share this persona without them.",
+            title="Export persona", ok_text="Include secrets", cancel_text="Leave them out")
+        r = await People().export_persona(self.p["id"], secrets)
+        if failed(r, "export the persona"):
+            return
+        _download_json(r.get("name") or "persona", r["file"])
+
+    async def _delete(self) -> None:
+        name = self.p.get("name") or "this persona"
+        n = int(self.p.get("chats") or 0)
+        chats = (f"its {n} chat{'s' if n != 1 else ''}" if n else "its chats (it has none)")
+        if not await message.confirm(f"Delete {name}? This also deletes {chats}, and every "
+                                     f"character's relationship with and memories of {name}. "
+                                     f"It can't be undone.",
+                                     title="Delete persona",
+                                     ok_text="Delete", danger=True):
+            return
+        r = await People().delete_persona(self.p["id"])
+        if failed(r, "delete the persona"):
+            return
+        self.modal.close()
+        gone = int(r.get("chats") or 0)
+        toast(f"{name} deleted" + (f", with {gone} chat{'s' if gone != 1 else ''}." if gone else "."),
+              "success")
+        await self.view.app.refresh()
+        await self.view.load()
+
+
+class PresetsView:
+    def __init__(self, app, arg: str = "") -> None:
+        self.app = app
+        self.root = None
+        self.data: dict = {}
+        self.packs: dict = {}           # scenario id -> its adventure pack (ADVENTURE_PACKS_PLAN.md)
+        self.listeners = Listeners()
+        self.editor = None
+        self.open_id = arg              # #/presets/<id>: open that scenario's editor (CAMPAIGN_SCENARIO_PLAN.md S-4)
+
+    def mount(self, root) -> None:
+        self.root = root
+        root.innerHTML = '<div class="pt-chat-loading"><span class="pt-spin"></span></div>'
+        self.listeners.on(root, "click", self._on_click)
+        spawn(self.load(), "presets")
+
+    def unmount(self) -> None:
+        self.listeners.clear()
+        if self.editor is not None:
+            self.editor.modal.close()
+        self.root = None
+
+    async def load(self) -> None:
+        from bff.packs import Packs
+        r = await People().presets()
+        if self.root is None or failed(r, "list your presets"):
+            return
+        packs = await Packs().list()           # without it (an older narrative_engine) the list just has no badges
+        if self.root is None:
+            return
+        self.packs = {m["scenario_id"]: m["pack"] for m in packs.get("made") or []} if packs.get("ok") else {}
+        self.data = r
+        self.render()
+        p = next((x for x in r.get("presets") or [] if x["id"] == self.open_id), None) if self.open_id else None
+        self.open_id = ""
+        if p is not None and self.editor is None:
+            self.editor = PresetEditor(self, p)
+
+    def render(self) -> None:
+        names = {c["id"]: c["name"] for c in self.data.get("characters") or []}
+        pnames = {p["id"]: p["name"] for p in self.data.get("personas") or []}
+        rows = []
+        for p in self.data.get("presets") or []:
+            pair = " · ".join(x for x in (names.get(p.get("character_id")), pnames.get(p.get("persona_id"))) if x)
+            rows.append(
+                f'<a class="pt-crow" href="#" data-edit="{esc(p["id"])}"><span class="pt-preset-ico"><i class="mdi mdi-tune-variant"></i></span>'
+                f'<span class="pt-crow-txt"><span class="pt-crow-name">{esc(p["name"])}'
+                + (f' <span class="pt-tag">{esc(pair)}</span>' if pair else "")
+                + (' <span class="pt-tag">adventure pack</span>' if p["id"] in self.packs else "")
+                + f'</span><span class="pt-crow-sub">{esc(p.get("scenario_note") or p.get("description") or "No opening note")}</span></span>'
+                f'<span class="pt-crow-meta">affection {round(p.get("affection", 0))} · trust {round(p.get("trust", 0))}</span></a>')
+        self.root.innerHTML = (
+            '<div class="pt-page"><div class="pt-studio-head"><div><div class="pt-kicker">scenario seeds</div>'
+            '<h1 class="pt-h1">Relationship <em>presets</em></h1></div>'
+            '<div class="pt-studio-headbtns"><button class="pt-btn primary" data-new="1">'
+            '<i class="mdi mdi-plus"></i>New preset</button></div></div>'
+            '<p class="pt-lead">A preset is a starting relationship for a scenario chat — started from a '
+            'character\'s profile → Scenario… It changes only that chat; the lasting relationship '
+            'stays as it is.</p>'
+            f'<div class="pt-chatlist">{"".join(rows)}</div>'
+            + ('' if rows else '<div class="pt-empty">No presets yet.</div>') + '</div>')
+
+    def _on_click(self, ev) -> None:
+        if closest(ev, "[data-new]"):
+            self.editor = PresetEditor(self, None)
+            return
+        row = closest(ev, "[data-edit]")
+        if row:
+            ev.preventDefault()
+            p = next((x for x in self.data.get("presets") or [] if x["id"] == attr(row, "data-edit")), None)
+            if p:
+                self.editor = PresetEditor(self, p)
+
+
+from ui.scenario_tab import OPENING_KINDS  # noqa: E402 - one set of labels with the campaign's Scenario tab
+
+
+def _opening_row(o: dict) -> str:
+    kind = o.get("kind") or "narrator"
+    opts = "".join(f'<option value="{v}"{" selected" if v == kind else ""}>{esc(t)}</option>'
+                   for v, t in OPENING_KINDS)
+    return ('<div class="pt-rep-row" data-rep="opening"><div class="pt-rep-head">'
+            f'<select data-open-kind="1">{opts}</select>'
+            '<button class="pt-mbtn" data-rm-open="1" title="Remove"><i class="mdi mdi-close"></i></button></div>'
+            f'<textarea rows="2" data-open-text="1" placeholder="Rain hammers the shutters of the inn…">'
+            f'{esc(o.get("text") or "")}</textarea></div>')
+
+
+class PresetEditor:
+    def __init__(self, view: PresetsView, p) -> None:
+        self.view = view
+        self.p = p or {}
+        new = not p
+
+        def opts(items, current, any_label):
+            return f'<option value="">{any_label}</option>' + "".join(
+                f'<option value="{esc(i["id"])}"{" selected" if i["id"] == current else ""}>{esc(i["name"])}</option>'
+                for i in items)
+        sliders = []
+        for key, label, lo, hi, hint in PRESET_SLIDERS:
+            val = self.p.get(key, 50 if key == "social_acceptance" else 0)
+            sliders.append(f'<label class="pt-slider"><span>{label} · <b data-out="{key}">{val:g}</b>'
+                           + (f' <small>{hint}</small>' if hint else "")
+                           + f'</span><input type="range" min="{lo}" max="{hi}" step="5" value="{val:g}" data-key="{key}"></label>')
+        self.lore = [dict(e) for e in self.p.get("lore") or []]
+        cur_style = self.p.get("style") or ""
+        styles = "".join(f'<option value="{v}"{" selected" if v == cur_style else ""}>{t}</option>'
+                         for v, t in (("", "The character's default style"), ("chat", "Chat style"),
+                                      ("story", "Story style")))
+        self.modal = Modal(
+            '<div class="pt-form pt-pad">'
+            f'<h2>{"New preset" if new else "Edit " + esc(self.p.get("name"))}</h2>'
+            f'<label>Name<input type="text" id="pr-name" value="{esc(self.p.get("name") or "")}" placeholder="Rainy night, old friends"></label>'
+            '<div class="pt-row2">'
+            f'<label>Suggested cast member<select id="pr-char">{opts(view.data.get("characters") or [], self.p.get("character_id"), "anyone")}</select></label>'
+            f'<label>Suggested persona<select id="pr-persona">{opts(view.data.get("personas") or [], self.p.get("persona_id"), "any persona")}</select></label>'
+            '</div>'
+            f'<label>Description<textarea id="pr-desc" rows="2">{esc(self.p.get("description") or "")}</textarea></label>'
+            + self._world_html(view) + self._pack_html(view)
+            + f'<label>Opening note<textarea id="pr-note" rows="2" placeholder="A storm has knocked the power out…">{esc(self.p.get("scenario_note") or "")}</textarea>'
+            '</label><p class="pt-dim pt-open-tip">Shown before the greeting. An opening scene below replaces it.</p>'
+            '<h3 class="pt-sub">Opening scene <small>the first messages of a scenario chat, in order</small></h3>'
+            '<p class="pt-dim pt-open-tip">Set the scene with the narrator, let the character speak first, leave yourself a note, '
+            'or give the AI hidden setup to build toward. Without a message from the character, its greeting follows.</p>'
+            f'<div class="pt-rep" id="pr-opening">{"".join(_opening_row(o) for o in self.p.get("opening") or [])}</div>'
+            '<button class="pt-btn small" data-add-open="1"><i class="mdi mdi-plus"></i>Add an opening message</button>'
+            f'<label>Starts in<select id="pr-style">{styles}</select></label>'
+            '<h3 class="pt-sub">Scene buttons <small>shown in this scenario\'s chats, after the built-in and the '
+            'character\'s own, up to six</small></h3>'
+            '<p class="pt-dim pt-open-tip">"Put in the box" lets you finish it first: write <code>&lt;who&gt;</code> '
+            'where a detail goes, and it is selected for you to type over.</p>'
+            f'<div class="pt-rep" id="pr-beats">{"".join(beat_row(b) for b in self.p.get("scene_beats") or [])}</div>'
+            '<button class="pt-btn small" data-add-beat="1"><i class="mdi mdi-plus"></i>Add a scene button</button>'
+            '<h3 class="pt-sub">People <small>others in this scenario\'s world, joined to the character\'s own, up to twenty</small></h3>'
+            '<p class="pt-dim pt-open-tip">The narrator brings them in instead of strangers. On a name the character '
+            'also has, this one is used in these chats.</p>'
+            f'<div class="pt-rep" id="pr-people">{"".join(person_row(p) for p in self.p.get("people") or [])}</div>'
+            '<button class="pt-btn small" data-add-person="1"><i class="mdi mdi-plus"></i>Add a person</button>'
+            '<h3 class="pt-sub">World notes <small>lore for this scenario\'s chats, beside the character\'s own lorebook</small></h3>'
+            '<p class="pt-dim pt-open-tip">Each entry is read on its own, so make it one short, self-contained fact that '
+            'names its subject: “The Gull\'s Rest is the dock tavern where smugglers meet”. '
+            'With no trigger keys it is found by meaning.</p>'
+            f'<div class="pt-rep" id="pr-lore">{"".join(lore_row(e, i) for i, e in enumerate(self.lore))}</div>'
+            '<button class="pt-btn small" data-add-lore="1"><i class="mdi mdi-plus"></i>Add a world note</button>'
+            f'<div class="pt-sliders">{"".join(sliders)}</div>'
+            '<div class="pt-form-actions">'
+            + ('' if new else '<button class="pt-btn danger" data-delete="1">Delete</button><span class="pt-flex"></span>')
+            + '<button class="pt-btn ghost" data-close="1">Cancel</button>'
+            '<button class="pt-btn primary" data-save="1">Save</button></div></div>', cls="pt-wide")
+        panel = self.modal.panel
+        self.modal.listeners.on(panel, "click", self._on_click)
+        self.modal.listeners.on(panel, "input", self._on_input)
+        self.modal.listeners.on(panel, "change", self._on_member)
+
+    def _on_member(self, ev) -> None:
+        """At the start implies in the storyline; leaving the storyline leaves the start."""
+        t = ev.target
+        panel = self.modal.panel
+        if attr(t, "data-pcast") and t.checked:
+            box = panel.querySelector(f'[data-pmember="{attr(t, "data-pcast")}"]')
+            if box:
+                box.checked = True
+        elif attr(t, "data-pmember") and not t.checked:
+            box = panel.querySelector(f'[data-pcast="{attr(t, "data-pmember")}"]')
+            if box:
+                box.checked = False
+
+    def _world_html(self, view) -> str:
+        """For RPG campaigns: the world this scenario belongs to, where and when it starts,
+        and who is there at the start. Plain scenario chats ignore all of it."""
+        worlds = view.data.get("worlds") or []
+        if not worlds and not self.p.get("world_id"):
+            return ""
+        wid = self.p.get("world_id") or ""
+        wsel = '<option value="">Not in a world</option>' + "".join(
+            f'<option value="{esc(w["id"])}"{" selected" if w["id"] == wid else ""}>{esc(w["name"])}</option>'
+            for w in worlds)
+        cast = set(self.p.get("cast") or [])
+        members = set(self.p.get("members") or []) | cast
+        boxes = "".join(
+            f'<div class="pt-member-row"><span>{esc(c["name"])}</span>'
+            f'<label class="pt-check"><input type="checkbox" data-pmember="{esc(c["id"])}"'
+            f'{" checked" if c["id"] in members else ""}>In this storyline</label>'
+            f'<label class="pt-check"><input type="checkbox" data-pcast="{esc(c["id"])}"'
+            f'{" checked" if c["id"] in cast else ""}>At the start</label></div>'
+            for c in view.data.get("characters") or [])
+        return ('<details class="pt-world-fields"' + (" open" if wid else "") + '>'
+                '<summary>In a world, for campaigns</summary>'
+                f'<label>World<select id="pr-world">{wsel}</select></label>'
+                '<div class="pt-row2">'
+                f'<label>Starts at<input type="text" id="pr-start-loc" maxlength="120" value="{esc(self.p.get("start_location") or "")}" placeholder="Caer Wenallt"></label>'
+                f'<label>When<input type="text" id="pr-start-date" maxlength="80" value="{esc(self.p.get("start_date") or "")}" placeholder="1995-10-14"></label>'
+                '</div>'
+                '<p class="pt-dim pt-open-tip"><b>Cast.</b> Who is part of this storyline (they join the '
+                'world\'s cast too), and who is in the opening scene: a campaign started from this '
+                'scenario begins with them there.</p>'
+                f'<div class="pt-member-list">{boxes}</div></details>')
+
+    def _pack_html(self, view) -> str:
+        """Create adventure pack, for a saved scenario with a world (ADVENTURE_PACKS_PLAN.md D-2)."""
+        if not (view.data.get("worlds") or self.p.get("world_id")):
+            return ""
+        head = ('<h3 class="pt-sub">Adventure pack</h3><p class="pt-dim pt-open-tip">Share this scenario and its world '
+                'as a pack anyone can import and play from the start.</p>')
+        if not self.p.get("id"):
+            return head + '<p class="pt-dim">Save this scenario, then make it an adventure pack.</p>'
+        if not self.p.get("world_id"):
+            return head + '<p class="pt-dim">Pick a world to make this scenario an adventure pack.</p>'
+        return head + ('<button class="pt-btn small" data-pack="1"><i class="mdi mdi-package-variant"></i>'
+                       f'<span data-pack-label>{self._pack_label()}</span></button>')
+
+    def _pack_label(self) -> str:
+        return "Adventure pack…" if self.p.get("id") in self.view.packs else "Create adventure pack"
+
+    async def _pack_changed(self) -> None:
+        await self.view.load()
+        label = self.modal.panel.querySelector("[data-pack-label]") if self.modal.open else None
+        if label:
+            label.textContent = self._pack_label()
+
+    def _on_input(self, ev) -> None:
+        key = attr(ev.target, "data-key")
+        if key:
+            self.modal.panel.querySelector(f'[data-out="{key}"]').textContent = str(ev.target.value)
+
+    def _on_click(self, ev) -> None:
+        if closest(ev, "[data-add-open]"):
+            ev.preventDefault()
+            box = self.modal.panel.querySelector("#pr-opening")
+            box.insertAdjacentHTML("beforeend", _opening_row({}))
+            box.lastElementChild.querySelector("textarea").focus()
+            return
+        for flag, box_id, make in (("data-add-beat", "#pr-beats", lambda: beat_row({})),
+                                   ("data-add-lore", "#pr-lore", lambda: lore_row({}, -1)),
+                                   ("data-add-person", "#pr-people", lambda: person_row({}))):
+            if closest(ev, f"[{flag}]"):
+                ev.preventDefault()
+                box = self.modal.panel.querySelector(box_id)
+                if flag == "data-add-beat" and box.children.length >= 6:
+                    toast("Six scene buttons at most.", "info")
+                    return
+                if flag == "data-add-person" and box.children.length >= 20:
+                    toast("Twenty people at most.", "info")
+                    return
+                box.insertAdjacentHTML("beforeend", make())
+                box.lastElementChild.querySelector("input").focus()
+                return
+        rm = closest(ev, "[data-rm-open], [data-rm]")
+        if rm:
+            ev.preventDefault()
+            rm.closest(".pt-rep-row").remove()
+            return
+        if closest(ev, "[data-pack]"):
+            ev.preventDefault()
+            from ui.adventure import open_pack_dialog
+            spawn(open_pack_dialog(self.p["id"], self._pack_changed), "adventure pack")
+            return
+        if closest(ev, "[data-save]"):
+            spawn(self._save(), "save preset")
+        elif closest(ev, "[data-delete]"):
+            spawn(self._delete(), "delete preset")
+
+    async def _save(self) -> None:
+        panel = self.modal.panel
+        fields = {"name": str(panel.querySelector("#pr-name").value).strip(),
+                  "character_id": str(panel.querySelector("#pr-char").value),
+                  "persona_id": str(panel.querySelector("#pr-persona").value),
+                  "description": str(panel.querySelector("#pr-desc").value).strip(),
+                  "scenario_note": str(panel.querySelector("#pr-note").value).strip(),
+                  "opening": [{"kind": str(row.querySelector("[data-open-kind]").value),
+                               "text": str(row.querySelector("[data-open-text]").value).strip()}
+                              for row in panel.querySelectorAll('[data-rep="opening"]')
+                              if str(row.querySelector("[data-open-text]").value).strip()],
+                  "style": str(panel.querySelector("#pr-style").value),
+                  "scene_beats": read_beats(panel),
+                  "people": read_people(panel),
+                  "lore": [e for e in read_lore(panel, self.lore) if e["content"].strip()]}
+        if panel.querySelector("#pr-world"):
+            fields.update({"world_id": str(panel.querySelector("#pr-world").value),
+                           "start_location": str(panel.querySelector("#pr-start-loc").value).strip(),
+                           "start_date": str(panel.querySelector("#pr-start-date").value).strip(),
+                           "cast": [attr(b, "data-pcast") for b in panel.querySelectorAll("[data-pcast]") if b.checked],
+                           "members": [attr(b, "data-pmember") for b in panel.querySelectorAll("[data-pmember]")
+                                       if b.checked]})
+        for el in panel.querySelectorAll("[data-key]"):
+            fields[attr(el, "data-key")] = float(el.value)
+        r = await People().save_preset(self.p.get("id", ""), fields)
+        if failed(r, "save the preset"):
+            return
+        self.modal.close()
+        toast(f"{fields['name']} saved.", "success")
+        await self.view.load()
+
+    async def _delete(self) -> None:
+        if not await message.confirm(f"Delete the preset {self.p.get('name')}? Chats started from it are not affected.",
+                                     title="Delete preset", ok_text="Delete", danger=True):
+            return
+        r = await People().delete_preset(self.p["id"])
+        if failed(r, "delete the preset"):
+            return
+        self.modal.close()
+        await self.view.load()

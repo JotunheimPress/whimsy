@@ -1,0 +1,18 @@
+# Linux with ai-stack: join its "ai-net" network and reach its koboldcpp, jp-auth,
+# narrative_engine and npc_maker containers by name (compose.yaml's defaults). `stack up` (or `stack on`) creates the network.
+#
+#   podman compose -f compose.yaml -f compose.ai-stack.yaml up -d
+#
+# run-podman.sh does the same without compose, in a container also named "whimsy" — run one or
+# the other, not both.
+
+services:
+  whimsy:
+    environment:
+      KOBOLD_URL: http://koboldcpp:5001
+    networks:
+      - ai-net
+
+networks:
+  ai-net:
+    external: true

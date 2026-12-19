@@ -1,0 +1,55 @@
+# Whimsy on the host's network — Linux only (Docker Engine or Podman). Use
+# it INSTEAD of compose.yaml, on its own:
+#
+#   docker compose -f compose.host-network.yaml up -d
+#   podman compose -f compose.host-network.yaml up -d
+#
+# For backends that listen on this computer's 127.0.0.1 only. With
+# compose.yaml's bridge network, host.docker.internal reaches only services
+# listening beyond loopback (INSTALL.md, section 4a). Here
+# 127.0.0.1 inside the container *is* this computer.
+#
+# Whimsy then binds 127.0.0.1 itself (its login is loopback-only). Docker
+# Desktop (Windows, macOS) and Podman machines run containers in a VM, where
+# host networking means the VM's network: use compose.yaml there.
+
+name: whimsy
+
+services:
+  whimsy:
+    image: localhost/whimsy:latest
+    build:
+      context: .
+      dockerfile: Containerfile
+      # The sibling checkouts, as compose.yaml takes them (INSTALL.md, section 3).
+      additional_contexts:
+        muninn-src: ../muninn
+        bifrost-src: ../bifrost
+    container_name: whimsy
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      KOBOLD_URL: ${KOBOLD_URL:-http://127.0.0.1:5001}
+      TZ: ${TZ:-UTC}
+      # The services Whimsy V2 runs on: set their addresses in .env (INSTALL.md, section 3).
+      JP_AUTH_URL: ${JP_AUTH_URL:-http://127.0.0.1:8080}
+      NARRATIVE_ENGINE_URL: ${NARRATIVE_ENGINE_URL:-http://127.0.0.1:7860}
+      NPC_MAKER_URL: ${NPC_MAKER_URL:-http://127.0.0.1:7865}
+      WHIMSY_NPC_MAKER: ${WHIMSY_NPC_MAKER:-off}
+      # With host networking these ARE the host's addresses, so loopback, not the
+      # image's 0.0.0.0 (that one is for published bridge ports).
+      WHIMSY_BIND: 127.0.0.1
+      WHIMSY_PORT: ${WHIMSY_PORT:-7861}
+    command: ["python3", "service.py"]
+    volumes:
+      - whimsy-data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:${WHIMSY_PORT:-7861}/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  whimsy-data:
+    name: whimsy-data

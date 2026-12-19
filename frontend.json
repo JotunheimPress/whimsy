@@ -1,0 +1,11 @@
+{
+  "repo": "whimsy",
+  "brand": "Whimsy",
+  "description": "MythWarden's single-player table: RPG campaigns and character chats",
+  "port": 7861,
+  "health": "http://127.0.0.1:7861/api/health",
+  "container": "whimsy",
+  "start": "run-podman.sh",
+  "build": "run-podman.sh --build-only",
+  "icon": "mdi-account-heart-outline"
+}
