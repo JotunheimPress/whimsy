@@ -74,7 +74,7 @@ Measured live on a 24B model: 12-turn campaigns with no errors, every state prop
 - **Story style** — per chat, she writes novel-style passages that carry the world and its
   people, instead of one short reply; **scene buttons** (Time skip, Raise the stakes, a card's own)
   give the narrator a one-click direction
-- **Multi-user** — jp-auth accounts, sign-up by invite code; each account has its own **private**
+- **Multi-user** — jp-auth accounts, which an admin adds, changes and deletes in Settings → **People**; each account has its own **private**
   project of characters, personas, scenarios, worlds and campaigns
 - **Story memory** — a rolling summary, long-term memory per character and persona, semantic recall
 - Custom system prompts
@@ -89,8 +89,8 @@ cp .env.example .env          # time zone, port, backend and service addresses
 docker compose -f compose.yaml -f compose.ai-stack.yaml up -d   # or podman compose  →  http://127.0.0.1:7861
 ```
 
-- **Whimsy V2 needs four services**: jp-auth (accounts), narrative_engine (the game), npc_maker (account
-  admin, invites, and characters and portraits) and KoboldCPP (the model). `compose.ai-stack.yaml` joins
+- **Whimsy V2 needs four services**: jp-auth (accounts), narrative_engine (the game), npc_maker (characters
+  and portraits) and KoboldCPP (the model). `compose.ai-stack.yaml` joins
   the `ai-net` network where they run; elsewhere set their addresses in `.env`.
 - **KoboldCPP**: by default Whimsy looks for it on this computer. `compose.koboldcpp.yaml` runs KoboldCPP in a container
   beside it (NVIDIA; with `compose.gpu.docker.yaml` or `compose.gpu.podman.yaml`).

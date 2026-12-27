@@ -12,7 +12,7 @@ these services, which you run next to it:
 |---|---|---|---|
 | **jp-auth** | accounts, sign-in, each player's project | `JP_AUTH_URL` | `http://jp-auth:8080` |
 | **narrative_engine** | characters, personas, worlds, scenarios, campaigns, chats, memory | `NARRATIVE_ENGINE_URL` | `http://narrative_engine:7860` |
-| **npc_maker** | account admin and invites; characters and portraits for a project moved there | `NPC_MAKER_URL` | `http://npc_maker:7865` |
+| **npc_maker** | characters and portraits for a project moved there | `NPC_MAKER_URL` | `http://npc_maker:7865` |
 | **KoboldCPP** | the text model | `KOBOLD_URL` | `http://host.docker.internal:5001` |
 
 The first three defaults are container names on ai-stack's `ai-net` network
@@ -437,10 +437,11 @@ Accounts are **jp-auth's**; Whimsy keeps none of its own.
    describes it): `podman exec -it jp-auth python -m bifrost.auth.server create-admin NAME`.
 2. Sign in with it. Change a password any time under **Settings → Account**;
    that changes it in jp-auth, so in every app that signs in through it.
-3. **Invite other people from npc_maker**: Settings → **Accounts** → **Invite
-   someone**. Tick **can create projects** for anyone who should play. On
-   Whimsy's sign-in page they press **Have an invite code?** and make their
-   account.
+3. **Add other people**: as an admin, **Settings → People**. Give a name and a
+   first password, press **Add person**, and tell them both; they can play at
+   once. The same list renames, sets a new password, disables and deletes.
+   (An invite code from npc_maker still works, under **Have an invite code?**
+   on the sign-in page.) This needs a jp-auth from 2026-12-26 or later.
 
 At each player's first sign-in Whimsy makes them a project in
 narrative_engine, named "Whimsy: <their name>", where all their characters and
@@ -526,7 +527,7 @@ which adds new copies and starts it fresh. The
 [wiki](https://github.com/JotunheimPress/whimsy/wiki/Adventure-Packs) has the
 details.
 
-**Reset a password**: an admin does it in npc_maker, Settings → **Accounts**.
+**Reset a password**: an admin does it in **Settings → People**.
 
 Accounts are jp-auth's, so `manage.py` has no account or password commands,
 and libraries and adventure packs move through the page (narrative_engine's
@@ -670,12 +671,12 @@ the conversation outgrew KoboldCPP's context size. Raise `--contextsize` /
 narrative_engine (or narrative_engine's database) isn't answering. Check the
 health commands in [5](#5-start-whimsy-and-sign-in) and that service's own log.
 
-**"Your account has no Whimsy project yet"**: an admin ticks **can create
-projects** for the account in npc_maker, Settings → Accounts. Whimsy tries
+**"Your account has no Whimsy project yet"**: an admin ticks **can play**
+for the account in Settings → People. Whimsy tries
 again every 30 seconds.
 
-**Someone lost their password**: an admin resets it in npc_maker, Settings →
-Accounts.
+**Someone lost their password**: an admin sets a new one in Settings →
+People.
 
 **The build fails cloning bifrost**: the build takes `../bifrost`; clone it
 next to Whimsy ([3](#3-get-whimsy-and-configure-it)).

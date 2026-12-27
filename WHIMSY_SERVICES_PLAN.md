@@ -530,3 +530,9 @@ MythWarden's project and behaviour.
   engine plans keep what was decided and measured, which narrative_engine's port relied on; each opens with a note
   that the code is gone. `eval/` and `scripts/prompt_reuse.py` measured the removed code and went with it. Cost if
   wrong: readers skip a note and read stale design; the notes are one line at the top.
+- **D-48: an admin manages accounts in Whimsy itself: add, list, rename, set a password, disable, delete.** (owner,
+  2026-12-26: "this is way too complicated. If I am admin, I should be able to CRUD user accounts"; replaces D-15's
+  account admin in npc_maker.) Adding takes a name and a first password, with no invite code, and the account can play at once.
+  Deleting is jp-auth's: the account and the projects only it is in go, and it refuses for the only owner of a
+  shared project. narrative_engine has no project delete, so their characters and games stay stored there with nobody
+  able to open them. Cost if wrong: that data takes up space until narrative_engine can delete a project. (Claude)

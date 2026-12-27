@@ -340,7 +340,7 @@ class Whimsy(MainWindow):
         if s.get("project") is False and not self._told_no_project:
             self._told_no_project = True           # once per page load (D-16)
             toast("Your account can't make its Whimsy project yet. Ask an admin to let it create projects "
-                  "(npc_maker → Settings → Accounts). Whimsy tries again by itself.", "warning", 15000)
+                  "(Settings → People → can play). Whimsy tries again by itself.", "warning", 15000)
         self._mark_active_chat()
 
     def _chat_row(self, c: dict) -> str:

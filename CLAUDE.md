@@ -14,7 +14,7 @@ its own:
 |---|---|
 | **narrative_engine** (`NARRATIVE_ENGINE_URL`) | the store and the storyteller: cards (templates), personas (player characters), worlds, scenarios, chats, campaigns, memory, chat settings, imports and exports. One project per player |
 | **jp-auth** (bifrost, `JP_AUTH_URL`) | accounts, sign-in, projects |
-| **npc_maker** (`NPC_MAKER_URL`, with `WHIMSY_NPC_MAKER=on`) | characters and portraits for a moved project, invites and account admin |
+| **npc_maker** (`NPC_MAKER_URL`, with `WHIMSY_NPC_MAKER=on`) | characters and portraits for a moved project |
 | **KoboldCPP** (`KOBOLD_URL`) | only **Create with AI** and the **card converter** (D-6); narrative_engine has its own connection to it |
 
 **The in-repo engine is gone (S-12, 2026-12-15).** The prompt building, memory, relationship, mood, guard, extraction,
@@ -149,7 +149,7 @@ data/u/<uid>/creators/  # Create with AI's interviews
 - **Project per player** (D-15, D-16): remembered in `data/auth/projects/<account>.json`; else the oldest they own named
   "Whimsy: <name>"; else made (needs `can_create_projects`), with intimacy turned on. No right to create: signed in
   without a project, retried every 30 s, and the page says to ask an admin.
-- **Sign-up** by invite code (`whimsy_web/signup.py`); invites and account admin are made in npc_maker. Password change
+- **Sign-up** by invite code (`whimsy_web/signup.py`); an admin adds, renames, disables and deletes accounts in Settings → People (`Account.users()` …, D-48); invite codes are made in npc_maker. Password change
   goes to jp-auth (Settings).
 - Tests sign in through `tests/fake_auth.py` (bifrost's real app on an in-memory store); `tests/fake_auth_server.py`
   runs it on a port for the browser smoke test.

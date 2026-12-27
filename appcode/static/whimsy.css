@@ -849,3 +849,9 @@ textarea.pt-prompt { width: 100%; box-sizing: border-box; resize: vertical; }
 .pt-sm .pt-setting > label.pt-btn { align-self: flex-start; }
 .pt-tpl-edit .pt-setting.check input[type=checkbox] { width: 17px; min-width: 17px; }
 .pt-tpl-edit .pt-setting.check { align-self: end; padding-bottom: 8px; }
+
+/* Settings → People (admin) */
+.pt-urow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.pt-urow > .mdi { font-size: 22px; color: var(--mut); }
+.pt-urow .pt-flex { flex: 1; }
+#people-list { margin-bottom: 18px; }

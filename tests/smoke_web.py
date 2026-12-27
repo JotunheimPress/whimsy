@@ -296,8 +296,15 @@ def phase5_steps(page) -> None:
     page.click('[data-act="password"]')
     page.wait_for_function("document.querySelector('#pw-cur').value === ''", timeout=10_000)
 
-    # no account admin here any more: npc_maker does that (WHIMSY_SERVICES_PLAN.md S-3, D-15)
-    assert page.locator("#set-users").count() == 0, "no Users section"
+    # people: the admin adds someone, then deletes them (D-48; tests/people_web.py drives the rest)
+    page.fill("#new-name", "Smoke Person")
+    page.fill("#new-pass", "smoke person pw")
+    page.click('[data-act="add-person"]')
+    row = page.locator('.pt-urow[data-name="Smoke Person"]')
+    row.wait_for(timeout=10_000)
+    row.locator('[data-person="delete"]').click()
+    _confirm(page, "Delete")
+    row.wait_for(state="detached", timeout=10_000)
 
     # the guide keeps its {{char}} macros (the classic page lost them to Jinja)
     page.evaluate("location.hash = '#/help'")
