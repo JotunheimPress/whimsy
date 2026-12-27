@@ -2,8 +2,8 @@
 
 The project's chat settings, kept by narrative_engine and read by its chats and campaigns, each with its
 explanation: the context window, the memory tuning, recall and automatic facts. The model and its window are
-narrative_engine's. The password is jp-auth's; accounts are managed in npc_maker (WHIMSY_SERVICES_PLAN.md S-3,
-S-10, D-15).
+narrative_engine's. The password is jp-auth's, and so are the accounts an admin adds, changes and deletes here
+(WHIMSY_SERVICES_PLAN.md S-3, S-10, D-48).
 """
 from __future__ import annotations
 
@@ -90,6 +90,8 @@ class SettingsView:
         self.data = r
         self.render()
         self._context_check()
+        if r["me"]["role"] == "admin":
+            await self.load_people()
 
     def _control(self, key, label, kind, extra, hint) -> str:
         v = self.data["settings"].get(key)
@@ -167,8 +169,8 @@ class SettingsView:
             '<label class="pt-setting"><span><b>Current password</b></span><input type="password" id="pw-cur" autocomplete="current-password"></label>'
             f'<label class="pt-setting"><span><b>New password</b></span><input type="password" id="pw-new" autocomplete="new-password" minlength="{self._pw()[0]}" maxlength="{self._pw()[1]}"></label>'
             '<label class="pt-setting"><span>&nbsp;</span><button class="pt-btn" data-act="password">Change password</button></label>'
-            '</div><p class="pt-dim">Your account is the same in every app that signs in through jp-auth. '
-            'An admin invites new players and manages accounts in npc_maker.</p></section>'
+            '</div><p class="pt-dim">Your account is the same in every app that signs in through jp-auth.</p></section>'
+            + (self._people() if me["role"] == "admin" else "") +
             '<section class="pt-sec" id="set-library"><h2>Your library <small>to move it to another Whimsy</small></h2>'
             '<p>Export saves your characters, personas, worlds, scenarios, settings and where each relationship '
             'starts as one file, for a clean start elsewhere: campaigns, chats and memories stay here. Import adds '
@@ -183,8 +185,111 @@ class SettingsView:
             + groups + bar
             + '</div>')
 
+    # ---- everyone's accounts (admin) ----
+    def _people(self) -> str:
+        lo, hi = self._pw()
+        return (
+            '<section class="pt-sec" id="set-people"><h2>People <small>who can sign in</small></h2>'
+            '<div id="people-list"><span class="pt-spin small"></span></div>'
+            '<div class="pt-row3">'
+            '<label class="pt-setting"><span><b>Name</b></span>'
+            '<input type="text" id="new-name" maxlength="64" autocomplete="off" autocapitalize="off"></label>'
+            f'<label class="pt-setting"><span><b>First password</b></span>'
+            f'<input type="text" id="new-pass" placeholder="at least {lo} characters" maxlength="{hi}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>'
+            '<label class="pt-setting"><span>&nbsp;</span><button class="pt-btn" data-act="add-person">'
+            '<i class="mdi mdi-account-plus-outline"></i>Add person</button></label></div>'
+            '<p class="pt-dim">Tell them the name and password; they can change the password here once signed in. '
+            'The account also works in the other apps that sign in through jp-auth.</p></section>')
+
+    async def load_people(self) -> None:
+        r = await Account().users()
+        box = by_id("people-list")
+        if self.root is None or not box:
+            return
+        if failed(r, "list the accounts"):
+            box.innerHTML = '<p class="pt-warn">The accounts can\'t be shown right now.</p>'
+            return
+        rows = []
+        for u in r["users"]:
+            me = u["id"] == r["me"]
+            tags = (('<span class="pt-tag">admin</span>' if u["is_admin"] else "")
+                    + ('<span class="pt-tag">disabled</span>' if u["disabled"] else "")
+                    + ('<span class="pt-dim">you</span>' if me else ""))
+
+            def button(what: str, label: str, danger: bool = False) -> str:
+                return (f'<button class="pt-btn small{" danger" if danger else ""}" data-person="{what}">{label}</button>')
+            rows.append(
+                f'<div class="pt-urow" data-uid="{esc(u["id"])}" data-name="{esc(u["name"])}">'
+                f'<i class="mdi mdi-account-circle-outline"></i><b>{esc(u["name"])}</b>{tags}<span class="pt-flex"></span>'
+                '<label class="pt-check" title="Whimsy may make a place for their characters and games">'
+                f'<input type="checkbox" data-play{" checked" if u["can_play"] else ""}> can play</label>'
+                + button("rename", "Rename")
+                + ("" if me else button("password", "Set password")
+                   + button("enable" if u["disabled"] else "disable", "Enable" if u["disabled"] else "Disable")
+                   + button("delete", "Delete", True))
+                + '</div>')
+        box.innerHTML = "".join(rows)
+
+    async def _add_person(self) -> None:
+        name, pw = str(by_id("new-name").value).strip(), str(by_id("new-pass").value)
+        lo, hi = self._pw()
+        if not name or not lo <= len(pw) <= hi:
+            toast("A name is needed." if not name else f"A password is {lo}–{hi} characters.", "warning")
+            return
+        r = await Account().add_user(name, pw)
+        if failed(r, "add the account"):
+            return
+        by_id("new-name").value = by_id("new-pass").value = ""
+        toast(f"{r['name']} can sign in now.", "success")
+        await self.load_people()
+
+    async def _person(self, what: str, uid: str, name: str) -> None:
+        if what == "rename":
+            new = await message.prompt("They sign in with the new name from now on.", title=f"Rename {name}",
+                                       value=name, ok_text="Rename")
+            if not new or not new.strip() or new.strip() == name:
+                return
+            r, done = await Account().rename_user(uid, new), f"{name} is now {new.strip()}."
+        elif what == "password":
+            lo, hi = self._pw()
+            new = await message.prompt(f"{lo}–{hi} characters. They are signed out everywhere and sign in with this one.",
+                                       title=f"New password for {name}", ok_text="Set password", password=True)
+            if not new:
+                return
+            r, done = await Account().set_user_password(uid, new), f"{name} has a new password."
+        elif what == "disable":
+            if not await message.confirm("They are signed out everywhere and can't sign in until you enable them again. "
+                                         "Nothing of theirs is deleted.", title=f"Disable {name}?", ok_text="Disable"):
+                return
+            r, done = await Account().set_user_disabled(uid, True), f"{name} is disabled."
+        elif what == "enable":
+            r, done = await Account().set_user_disabled(uid, False), f"{name} can sign in again."
+        elif what == "delete":
+            if not await message.confirm("This can't be undone. The account goes from every app that signs in through "
+                                         "jp-auth, and nobody can open their characters and games any more. "
+                                         "To only keep them out, disable the account instead.",
+                                         title=f"Delete {name}?", ok_text="Delete", danger=True):
+                return
+            r, done = await Account().delete_user(uid), f"{name} is deleted."
+        else:
+            return
+        if not failed(r, "change the account"):
+            toast(done, "success")
+        await self.load_people()
+
+    async def _can_play(self, uid: str, name: str, allowed: bool) -> None:
+        r = await Account().set_user_can_play(uid, allowed)
+        if not failed(r, "change the account"):
+            toast(f"{name} can play now." if allowed else
+                  f"{name} can't start a new library. One they already have stays theirs.", "success")
+        await self.load_people()
+
     def _on_change(self, ev) -> None:
-        if str(getattr(ev.target, "id", "")) == "lib-file":
+        play = closest(ev, "[data-play]")
+        if play:
+            row = play.closest("[data-uid]")
+            spawn(self._can_play(attr(row, "data-uid"), attr(row, "data-name"), bool(play.checked)), "can play")
+        elif str(getattr(ev.target, "id", "")) == "lib-file":
             spawn(self._import_library(ev.target), "import library")
         else:
             self._touched(ev.target)
@@ -273,6 +378,11 @@ class SettingsView:
         return values
 
     def _on_click(self, ev) -> None:
+        person = closest(ev, "[data-person]")
+        if person:
+            row = person.closest("[data-uid]")
+            spawn(self._person(attr(person, "data-person"), attr(row, "data-uid"), attr(row, "data-name")), "account")
+            return
         act = closest(ev, "[data-act]")
         if act:
             which = attr(act, "data-act")
@@ -280,6 +390,8 @@ class SettingsView:
                 spawn(self._save(), "save settings")
             elif which == "password":
                 spawn(self._password(), "password")
+            elif which == "add-person":
+                spawn(self._add_person(), "add person")
 
     async def _save(self) -> None:
         r = await Account().save_settings(self.collect())

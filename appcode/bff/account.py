@@ -1,8 +1,9 @@
-"""BFF: your settings and your password (WHIMSY_SERVICES_PLAN.md S-3, S-10).
+"""BFF: your settings, your password, and for an admin everyone's accounts (WHIMSY_SERVICES_PLAN.md S-3, S-10, D-48).
 
 The settings are the project's chat settings in narrative_engine, which its chats and campaigns read; the model
 and its context window are narrative_engine's (its health route). Accounts are jp-auth's: the password is
-changed there, and an admin invites players and manages accounts in npc_maker (D-15). Holds nothing between calls.
+changed there, and so are the accounts an admin adds, changes and deletes. jp-auth checks that the caller is an
+admin; the check here only gives a plainer answer. Holds nothing between calls.
 """
 from __future__ import annotations
 
@@ -42,6 +43,12 @@ def _effective(limit: int, backend: int | None) -> int | None:
     if not backend:
         return limit or None
     return min(limit, backend) if limit else backend
+
+
+def _password_error(password: str) -> dict | None:
+    if MIN_PASSWORD <= len(password or "") <= MAX_PASSWORD:
+        return None
+    return {"ok": False, "error": f"A password is {MIN_PASSWORD}–{MAX_PASSWORD} characters."}
 
 
 @backend_for_frontend
@@ -106,8 +113,8 @@ class Account:
         cur = await self._cur()
         if cur is None:
             return {"ok": False, "error": "not signed in", "signed_out": True}
-        if not MIN_PASSWORD <= len(new or "") <= MAX_PASSWORD:
-            return {"ok": False, "error": f"A password is {MIN_PASSWORD}–{MAX_PASSWORD} characters."}
+        if (bad := _password_error(new)):
+            return bad
         try:
             token = await auth.access_token(cur.session)        # may refresh, which replaces the refresh token
             keep = auth.refresh_token(cur.session)             # so this is read after: this browser stays signed in
@@ -121,4 +128,77 @@ class Account:
                 return {"ok": False, "error": "The current password is wrong."}
             detail = exc.detail or "jp-auth refused that."
             return {"ok": False, "error": detail[:1].upper() + detail[1:]}
+        return {"ok": True}
+
+    # ---- everyone's accounts (admin) ----
+    async def _as_admin(self, call: str, *args, **kw):
+        """(jp-auth's answer, None), or (None, what to tell the page)."""
+        from services.jp_auth import AuthRefused, AuthUnavailable
+        from whimsy_web import auth
+
+        cur = await self._cur()
+        if cur is None:
+            return None, {"ok": False, "error": "not signed in", "signed_out": True}
+        if cur.user.role != "admin":
+            return None, {"ok": False, "error": "Only an admin manages accounts."}
+        try:
+            return await getattr(auth.client(), call)(await auth.access_token(cur.session), *args, **kw), None
+        except auth.SignedOut:
+            return None, {"ok": False, "error": "not signed in", "signed_out": True}
+        except AuthUnavailable:
+            return None, {"ok": False, "error": "Sign-in can't be reached right now.", "unavailable": True}
+        except AuthRefused as exc:
+            detail = exc.detail or "jp-auth refused that."
+            return None, {"ok": False, "error": detail[:1].upper() + detail[1:]}
+
+    async def users(self) -> dict:
+        got, err = await self._as_admin("accounts")
+        if err:
+            return err
+        cur = await self._cur()
+        return {"ok": True, "me": cur.user.id if cur else "", "users": [
+            {"id": a.id, "name": a.name, "is_admin": a.is_admin, "can_play": a.can_create_projects,
+             "disabled": a.disabled} for a in got]}
+
+    async def add_user(self, name: str, password: str) -> dict:
+        """An account that can play at once: Whimsy makes its project at the first sign-in (D-15)."""
+        if not (name or "").strip():
+            return {"ok": False, "error": "A name is needed."}
+        if (bad := _password_error(password)):
+            return bad
+        got, err = await self._as_admin("add_account", name, password, can_create_projects=True)
+        return err or {"ok": True, "id": got.id, "name": got.name}
+
+    async def _change(self, account_id: str, **change) -> dict:
+        from whimsy_web import auth
+
+        got, err = await self._as_admin("update_account", account_id, **change)
+        if err:
+            return err
+        auth.recheck(account_id)
+        return {"ok": True, "name": got.name}
+
+    async def rename_user(self, account_id: str, name: str) -> dict:
+        if not (name or "").strip():
+            return {"ok": False, "error": "A name is needed."}
+        return await self._change(account_id, name=name)
+
+    async def set_user_password(self, account_id: str, password: str) -> dict:
+        return _password_error(password) or await self._change(account_id, new_password=password)
+
+    async def set_user_can_play(self, account_id: str, allowed: bool) -> dict:
+        return await self._change(account_id, can_create_projects=allowed)
+
+    async def set_user_disabled(self, account_id: str, disabled: bool) -> dict:
+        return await self._change(account_id, disabled=disabled)
+
+    async def delete_user(self, account_id: str) -> dict:
+        """The account and its projects at jp-auth. narrative_engine has no project delete, so what it holds for
+        them stays there, unreachable (D-48)."""
+        from whimsy_web import auth
+
+        _, err = await self._as_admin("delete_account", account_id)
+        if err:
+            return err
+        auth.recheck(account_id)
         return {"ok": True}

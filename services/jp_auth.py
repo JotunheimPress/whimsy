@@ -14,6 +14,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, List, Optional
+from urllib.parse import quote
 
 import httpx
 from bifrost.auth.jwks import JwksCache
@@ -156,12 +157,19 @@ class AuthClient:
     async def accounts(self, access: str) -> List[Account]:
         return [Account.of(a) for a in (await self._call("GET", "/accounts", token=access))["accounts"]]
 
+    async def add_account(self, access: str, name: str, password: str, *, can_create_projects: bool) -> Account:
+        body = {"name": name, "password": password, "can_create_projects": can_create_projects}
+        return Account.of((await self._call("POST", "/accounts/new", body, access))["account"])
+
+    async def delete_account(self, access: str, account_id: str) -> None:
+        await self._call("DELETE", f"/accounts/{quote(account_id, safe='')}", token=access)
+
     async def update_account(self, access: str, account_id: str, *, disabled: Optional[bool] = None,
                              can_create_projects: Optional[bool] = None,
-                             new_password: Optional[str] = None) -> Account:
-        body = {k: v for k, v in (("disabled", disabled), ("can_create_projects", can_create_projects),
+                             new_password: Optional[str] = None, name: Optional[str] = None) -> Account:
+        body = {k: v for k, v in (("name", name), ("disabled", disabled), ("can_create_projects", can_create_projects),
                                   ("new_password", new_password)) if v is not None}
-        return Account.of((await self._call("PATCH", f"/accounts/{account_id}", body, access))["account"])
+        return Account.of((await self._call("PATCH", f"/accounts/{quote(account_id, safe='')}", body, access))["account"])
 
     # ---- projects ----
     async def projects(self, access: str) -> List[Project]:

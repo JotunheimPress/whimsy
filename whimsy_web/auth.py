@@ -82,6 +82,14 @@ def _forget(h: str) -> None:
     _locks.pop(h, None)
 
 
+def recheck(account_id: str) -> None:
+    """An admin changed this account: its open pages ask jp-auth again on their next call, not up to CHECK_S later."""
+    for h, (_, user) in list(_checked.items()):
+        if user is not None and user.id == account_id:
+            _checked.pop(h, None)
+            _project_tried.pop(h, None)
+
+
 def _user(a):
     """A jp-auth account (services.jp_auth.Account) as the ``models.schema.User`` main's handlers take."""
     from models.schema import User

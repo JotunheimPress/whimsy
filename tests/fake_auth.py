@@ -139,13 +139,42 @@ class FakeStore:
             self._admin(by)
             return sorted(self.accts.values(), key=lambda a: a.name.casefold())
 
+    def add_account(self, by: str, name: str, password: str, *, can_create_projects: bool = False) -> Account:
+        with self.lock:
+            self._admin(by)
+            a = replace(self._new_account(name, password), can_create_projects=can_create_projects)
+            self.accts[a.id] = a
+            return a
+
+    def delete_account(self, by: str, account_id: str) -> None:
+        with self.lock:
+            self._admin(by)
+            if account_id not in self.accts:
+                raise NotFound("no such account")
+            if account_id == by:
+                raise InvalidInput("an admin can't delete their own account")
+            for pid in [p for (p, a), r in self.roles.items() if a == account_id and r == "owner"]:
+                others = [r for (p, a), r in self.roles.items() if p == pid and a != account_id]
+                if others and "owner" not in others:
+                    raise LastOwner("they are the only owner of a shared project")
+                if not others:
+                    del self.projects[pid]
+            self.roles = {k: r for k, r in self.roles.items() if k[1] != account_id}
+            self._end_all(account_id)
+            del self.accts[account_id], self.pw[account_id]
+
     def update_account(self, by: str, account_id: str, *, disabled: Optional[bool] = None,
-                       can_create_projects: Optional[bool] = None, new_password: Optional[str] = None) -> Account:
+                       can_create_projects: Optional[bool] = None, new_password: Optional[str] = None,
+                       name: Optional[str] = None) -> Account:
         with self.lock:
             self._admin(by)
             a = self.accts.get(account_id)
             if a is None:
                 raise NotFound("no such account")
+            if name is not None:
+                if any(x.id != account_id and x.name.casefold() == _key(name) for x in self.accts.values()):
+                    raise NameTaken("that name is taken")
+                a = replace(a, name=name.strip())
             if disabled is not None:
                 if account_id == by and disabled:
                     raise Forbidden("an admin can't disable themself")
