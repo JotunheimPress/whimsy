@@ -3,8 +3,8 @@
 With the switch on and the player's project moved, a new interview of kind `character` (not started from a world:
 that one joins the world's cast, which only Whimsy's own interview does) runs on npc_maker's `/interviews`. Its id
 is npc_maker's with `PREFIX` in front, so the Creator BFF knows where each interview lives and the page
-(`appcode/ui/creator.py`) needs no change: both apps answer with the same interview view and events, from the same
-companion code. Every other kind, and every interview started before, stays Whimsy's own.
+(`appcode/ui/creator.py`) shows both alike: both apps answer with the same interview view and events, from the same
+companion code. Only npc_maker's view has `basis`, and the page asks for it there (`appcode/ui/basis.py`). Every other kind, and every interview started before, stays Whimsy's own.
 
 The import makes the NPC in npc_maker; narrative_engine shows it within its refresh (5 s), so `seen` waits for it
 (at most `SEEN_WAIT_S`) before the page opens the Studio on it.

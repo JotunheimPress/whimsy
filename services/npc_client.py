@@ -200,6 +200,11 @@ class NpcMaker:
     async def edit_aspect(self, iid: str, key: str, value: Any) -> Dict[str, Any]:
         return await self._call("PUT", f"/interviews/{_q(iid)}/aspects/{_q(key)}", json_body={"value": value})
 
+    async def set_basis(self, iid: str, basis: str, work: str = "", moment: str = "", changes: str = "") -> Dict[str, Any]:
+        """What the character is based on: `original`, `established` or `altered`. 409 once it is generated."""
+        return await self._call("PUT", f"/interviews/{_q(iid)}/basis",
+                                json_body={"basis": basis, "work": work, "moment": moment, "changes": changes})
+
     async def import_(self, iid: str) -> Dict[str, Any]:
         """The generated card as a new NPC; `imported.card_id` is its id (narrative_engine's template id too)."""
         return await self._call("POST", f"/interviews/{_q(iid)}/import", json_body={}, timeout=SLOW_TIMEOUT)

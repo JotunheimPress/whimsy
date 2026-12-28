@@ -195,7 +195,8 @@ data/u/<uid>/creators/  # Create with AI's interviews
   `services/npc_move.py` moves the project's characters to npc_maker in the background (`moved_at` in the project file;
   retried at the next sign-in). On a moved project the Studio has npc_maker's Looks and portrait panel
   (PORTRAIT_PARITY_PLAN.md), the rail has **Portrait style**, and Create with AI's character interviews (ids `npc-…`,
-  `services/npc_creator.py`) run on npc_maker. `test_on_npc_maker` reruns the character suites with the fake refusing
+  `services/npc_creator.py`) run on npc_maker, and only those ask what the character is based on (`appcode/ui/basis.py`;
+  hidden when npc_maker's view has no `basis`). `test_on_npc_maker` reruns the character suites with the fake refusing
   writes without the token.
 
 ## Whimsy's own features
