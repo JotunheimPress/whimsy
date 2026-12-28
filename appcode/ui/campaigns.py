@@ -30,9 +30,9 @@ class CampaignsView:
                           '<h1 class="pt-h1">Your <em>campaigns</em></h1>'
                           '<p class="pt-lead" id="cp-lead">Loading…</p>'
                           '<div class="pt-form-actions pt-left pt-wrap">'
-                          '<button class="pt-btn primary" data-new="1"><i class="mdi mdi-play"></i>Play</button>'
+                          '<button class="pt-btn primary" data-new="1" disabled><i class="mdi mdi-play"></i>Play</button>'
                           '<a class="pt-btn" href="#/presets/new"><i class="mdi mdi-plus"></i>New campaign</a>'
-                          '<button class="pt-btn" data-ai-new="1" title="The AI asks how your story begins, one question '
+                          '<button class="pt-btn" data-ai-new="1" disabled title="The AI asks how your story begins, one question '
                           'at a time, and can read your notes"><i class="mdi mdi-creation"></i>New campaign with AI</button>'
                           '<label class="pt-btn" id="cp-adv"><i class="mdi mdi-package-variant"></i>Import an adventure pack…'
                           '<input type="file" id="cp-adv-file" accept=".zip,application/zip" hidden></label>'
@@ -94,6 +94,8 @@ class CampaignsView:
         if self.root is None or failed(r, "list your campaigns"):
             return
         self.data = r
+        for b in self.root.querySelectorAll("[data-new], [data-ai-new]"):      # they ask which worlds there are
+            b.disabled = False
         self.render()
         from ui.campaign_row import start_choice
         start, self.arg = start_choice(self.arg, r), ""

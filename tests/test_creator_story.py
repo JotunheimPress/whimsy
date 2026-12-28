@@ -133,6 +133,36 @@ def test_an_answer_that_cant_be_used_leaves_the_fields_open(cur, model, say, tol
     assert state(cur, iid, "world_name") == ("open", None)
 
 
+@pytest.mark.parametrize("person", [
+    {"Name": "Eric", "role": "king", "what they're like": ["ruthless", "proud"]},
+    '{"Name": "Eric", "role": "king", "what they\'re like": ["ruthless", "proud"]}', "Eric - king - ruthless, proud"])
+def test_the_cast_as_objects_is_still_lines(cur, model, person):
+    iid = new(cur, **{k: v for k, v in AMBER.items() if k != "cast"})
+    model["say"] = {"set": {"cast": [person, {"name": "Flora"}]}}
+    last(main.fill_step(iid, "cast", cur=cur))
+    assert state(cur, iid, "cast") == ("ai", ["Eric - king - ruthless, proud", "Flora"])
+    assert [p["name"] for p in creator_story.people(creator.load(cur.creators, iid))] == ["Eric", "Flora"]
+
+
+def test_who_is_there_is_found_by_name_whatever_else_the_line_says():
+    iv = creator.start("story")
+    for k, v in {"cast": ["Eric - king - ruthless", "Flora - princess - vain"], "you_name": "Sera Vale",
+                 "present": ["Eric - king - ruthless", "Flora (his sister)", "Sera Vale (you)", "Dworkin (mad)"]}.items():
+        creator.edit(iv, k, v)
+    ids = {p["name"]: p["id"] for p in creator_story.people(iv)}
+    assert creator_story._present(iv) == ([ids["Eric"], ids["Flora"]], ["Dworkin"])
+
+
+def test_an_invented_world_is_asked_to_be_new():
+    iv = creator.start("story")
+    assert "Make up a new world" in creator_story._rules(iv, "world")
+    creator.edit(iv, "known_work", "yes")
+    assert "Make up a new world" not in creator_story._rules(iv, "world")
+    named = creator.start("story")
+    creator.edit(named, "world_name", "Amber")
+    assert "Make up a new world" not in creator_story._rules(named, "world")
+
+
 def test_no_prompt_holds_a_later_step(cur, model):
     iid = new(cur, **AMBER, you_name="Wren", opening="LATER-OPENING", start_place="LATER-PLACE")
     iv = creator.load(cur.creators, iid)

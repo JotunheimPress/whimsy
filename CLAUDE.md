@@ -135,6 +135,7 @@ services/
   npc.py                # a card's RPG fields in extensions.whimsy (speech style, goals, secret ids, agency, groups)
   persona_io.py         # persona import/export and the clean-up every saved persona goes through
   creator.py · creator_kinds.py   # Create with AI: the interview and its kinds (S-9 saves into narrative_engine)
+  creator_story.py · ready_made.py · adopt.py   # the guided first story · Lantern Harbor, ready to play · playing one of the cast
   names.py              # name matching and a model's JSON, for Create with AI
   kobold.py             # KoboldCPP client (Create with AI, the card converter)
   jp_auth.py · web_sessions.py   # jp-auth client; sessions and each account's project
@@ -235,8 +236,12 @@ async exports are awaited directly, sync ones get `_async`; never destroy a prox
 
 | file | what |
 |---|---|
-| `whimsy.py` | the shell: rail (Cast, Campaigns, Chat scenes; recent campaigns and chats; persona menu, theme, sign out), top bar (search, model status, Create), hash routing, mobile drawer |
-| `ui/discover.py` · `ui/profile.py` | the **Cast** screen, home: filtered by world, scenario and tag · a cast member's profile (greetings, start / continue / scenario wizard, worlds and scenarios) |
+| `whimsy.py` | the shell: menu (Play, Worlds, People, Chats; recent campaigns and chats except on Play; persona menu, theme, sign out), the tabs under it, top bar (search, model status, Create), hash routing, mobile drawer |
+| `ui/menu.py` | the menu and its tabs as data, and which part an address lights up |
+| `ui/play.py` · `ui/play_rows.py` | **Play**, home: the last story, unfinished setups, others; for a new player, the ready-made story or the guided setup · its rows, no browser |
+| `ui/setup.py` · `ui/setup_text.py` | the guided setup at `#/new-story` (CLEAR_START_PLAN.md S-8), over `services/creator_story.py` · its words, no browser |
+| `ui/play_as.py` · `ui/world_rows.py` · `ui/campaign_row.py` | who can be played, one of the cast included · the Worlds page · the Campaigns page, all without a browser |
+| `ui/discover.py` · `ui/profile.py` | the **Cast** page (People): filtered by world, campaign and tag · a cast member's profile (greetings, start / continue a chat, worlds and campaigns) |
 | `ui/chat.py` · `ui/chats.py` | a chat (bubbles, streaming + Stop, swipes, the roleplay bar, scene buttons) · all chats |
 | `ui/studio.py` | the card editor: every V2/V3 field, greetings, lorebook, People, scene buttons, portrait, import / export / convert |
 | `ui/people.py` | personas + scenarios (presets) |

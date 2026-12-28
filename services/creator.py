@@ -174,6 +174,22 @@ def start(kind_name: str, title: str = "") -> Interview:
     return iv
 
 
+def _line(v: Any) -> str:
+    """One item of a list as a line. Asked for "Name - role - what they're like", the model often answers
+    `{"name": …, "role": …, "traits": […]}` instead, or that object as text (measured on the first real story): the same
+    parts, joined the way that was asked."""
+    if isinstance(v, str) and v.strip().startswith("{"):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            return v
+    if isinstance(v, dict):
+        return " - ".join(x for x in (_line(p) for p in v.values()) if x)
+    if isinstance(v, list):
+        return ", ".join(x for x in (_line(p) for p in v) if x)
+    return " ".join(str(v if v is not None else "").split())
+
+
 def coerce(aspect: Aspect, value: Any) -> Any:
     """A value in the aspect's shape, or None when it can't be one. The model's JSON is
     untrusted: text is trimmed and capped, lists are short strings, a choice must be listed."""
@@ -185,7 +201,7 @@ def coerce(aspect: Aspect, value: Any) -> Any:
         items = value if isinstance(value, list) else [x for x in re.split(r"\n|;", str(value or ""))]
         out = []
         for x in items:
-            t = text(x).lstrip("-•* ").strip()
+            t = text(_line(x)).lstrip("-•* ").strip()
             if t and t not in out:
                 out.append(t)
         return out[:aspect.max_items] or None
@@ -241,7 +257,7 @@ def _notes(iv: Interview, key: str) -> List[str]:
 
 def _shape_line(a: Aspect) -> str:
     if a.shape == "list":
-        return f"a list of short items (at most {a.max_items})"
+        return f"a list of short lines of plain text (at most {a.max_items})"
     if a.shape == "choice":
         return "one of: " + ", ".join(a.choices)
     return f"a short text (at most {a.max_chars} characters)"
@@ -543,9 +559,11 @@ async def suggest(model, iv: Interview, step: str) -> List[Dict[str, Any]]:
         raise CreatorError(FULL)
     out = await _ask_step(model, step_prompt(
         iv, kind, step, aspects,
-        f"Think of {IDEAS} different ideas for this step that fit what is settled. Each gives a value for every field below, "
-        "short and concrete, and a label: the idea in one plain sentence of at most 15 words.",
-        '{"ideas": [{"label": "...", "set": {"field key": value, ...}}, ...]}'), PATCH_TOKENS * 3)
+        f"Think of {IDEAS} ideas for this step that fit what is settled and differ from each other: the list must hold "
+        f"{IDEAS}. Each gives a value for every field below, a sentence or two at most, and a label: the idea in one plain "
+        "sentence of at most 15 words.",
+        '{"ideas": [' + ", ".join('{"label": "...", "set": {"field key": value, ...}}' for _ in range(IDEAS)) + ']}'),
+        PATCH_TOKENS * 3)
     ideas = []
     for i in out.get("ideas") if isinstance(out.get("ideas"), list) else []:
         values = _values(kind, aspects, i.get("set")) if isinstance(i, dict) else {}

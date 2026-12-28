@@ -20,6 +20,7 @@ An open `you_kind` means someone new. For a persona they have, the page sets `yo
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 from models.schema import Aspect, AspectState, Interview, Persona, World
@@ -57,15 +58,17 @@ def _rules(iv: Interview, step: str) -> str:
     if value(iv, "known_work") == "yes":
         out.append("The world is from a known work. Keep to what is true in that work at this time in it, use its own names, "
                    "and leave out anything you aren't sure of.")
+    if step == "world" and value(iv, "known_work") != "yes" and not value(iv, "world_name"):
+        out.append("Make up a new world, not one from an existing book, film, show or game.")
     name = value(iv, "you_name")
     if step == "cast":
         out.append("These are the people the player can meet, not the player.")
     if step == "you" and you_kind(iv) == CAST:
         out.append(f"The player plays {name}, one of the cast. Write what {name} knows, remembers and believes at the moment this "
-                   "era starts. Say nothing that happens later or that they haven't found out yet, not even as a hint.")
+                   "era starts. Say nothing that happens later or that they haven't found out yet, not even as a hint. Write it in the third person.")
     elif step == "you":
         out.append("This is the character the player will play, someone new who isn't one of the cast. Describe who they are, never what "
-                   "they will choose to do.")
+                   "they will choose to do. Write it in the third person.")
     if step == "beginning":
         out.append((f"The player plays {name}. " if name else "") + "Never decide what the player's character does, says or "
                    "feels, and don't list them among who is there.")
@@ -121,7 +124,9 @@ def _present(iv: Interview) -> tuple:
     ids = {p["name"].lower(): p["id"] for p in people(iv)}
     you = _played(iv).get("id") or str(value(iv, "you_name") or "").lower()
     here, unknown = [], []
-    for name in value(iv, "present") or []:
+    for line in value(iv, "present") or []:
+        # The model copies the whole line from the cast, or writes "Sera (you)": only the name counts.
+        name = re.sub(r"\s*\([^)]*\)\s*$", "", _named(line)[0]) or line
         cid = _fit(name, ids)
         if you and you in (cid, name.lower()):
             continue
@@ -283,7 +288,7 @@ STORY = creator.register(creator.Kind(
         _a("era", "era_name", "The era's name", "One time in this world, named in a few words.", 120, required=True),
         _a("era", "era_about", "What is going on then", "Where things stand at that time: events, tensions, who holds power.", 800,
            required=True),
-        _a("cast", "cast", "Who is there", "Two to five people of this era, one each as: Name - role - what they're like.", 300, 10),
+        _a("cast", "cast", "Who is there", "Two to five people of this era, one each as: Name - role - what they're like.", 500, 10),
         _a("you", "you_kind", "Who you play", "", 10, shape="choice", choices=[NEW, CAST, MINE], told=False),
         _a("you", "you_name", "Your character's name", "What they are called.", 120),
         _a("you", "you_pronouns", "Your character's pronouns", "she/her, he/him, they/them…", 40),
@@ -292,9 +297,10 @@ STORY = creator.register(creator.Kind(
         _a("you", "you_id", "", "", 80, told=False),
         _a("beginning", "campaign_name", "The campaign's name", "A short title for this story.", 120),
         _a("beginning", "start_place", "Where it starts", "The place of the first scene.", 120),
-        _a("beginning", "opening", "The opening", "The first moment, as the narrator tells it to the player as \"you\".", 1200,
+        _a("beginning", "opening", "The opening", "Two to four sentences, said to the player as \"you\": where they are, and "
+           "what they see and hear happening. End where they can act.", 1200,
            required=True),
-        _a("beginning", "present", "Who is there at the start", "Names from the cast, only those in the first scene.", 80, 8),
+        _a("beginning", "present", "Who is there at the start", "Only their names, as in the cast, and only those in the first scene.", 80, 8),
         _a("beginning", "want", "What you want", "What the player's character is after as the story opens, in a sentence.", 300),
     ],
     wanted=_wanted, step_rules=_rules, changed=_changed, ready=ready,

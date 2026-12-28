@@ -87,7 +87,7 @@ class WorldsView:
         root.innerHTML = ('<div class="pt-page"><div class="pt-studio-head"><h1 class="pt-h1">Your <em>worlds</em></h1>'
                           '<div class="pt-studio-headbtns"><button class="pt-btn primary" data-ai-world="1" title="The AI asks about '
                           'the world, one question at a time, and can read your notes">Build a world</button>'
-                          '<button class="pt-btn" data-new="1">Write one yourself</button>'
+                          '<button class="pt-btn" data-new="1" disabled>Write one yourself</button>'
                           '<label class="pt-btn" title="A SillyTavern World Info file, a character card (its lorebook) '
                           'or a world or era exported from Whimsy"><i class="mdi mdi-file-import-outline"></i>Import'
                           '<input type="file" id="wd-import" accept=".json,application/json" hidden></label></div></div>'
@@ -109,6 +109,7 @@ class WorldsView:
         if self.root is None or failed(r, "list your worlds"):
             return
         self.data = r
+        self.root.querySelector("[data-new]").disabled = False       # its form lists the characters, so not before
         self.render()
         if self.arg:
             w = next((x for x in r["worlds"] if x["id"] == self.arg), None)

@@ -11,8 +11,8 @@ chat scenes on the side:
 - **Chat scenes**: one-to-one with a character card, with a relationship that grows and
   long-term memory. A separate workflow, for when you just want to talk.
 
-A [pytincture](https://github.com/pytincture/pytincture) page (Python in the browser) on a small server, laid out after Emberfolk: a Discover gallery, character profiles, a centred chat, a
-Studio for cards, and Campaigns. Whimsy V2 is a frontend: accounts are jp-auth's, and characters,
+A [pytincture](https://github.com/pytincture/pytincture) page (Python in the browser) on a small server, laid out after Emberfolk: a home that goes on with your last story, a guided first story, worlds and
+their eras, character profiles, a centred chat, and a Studio for cards. Whimsy V2 is a frontend: accounts are jp-auth's, and characters,
 campaigns, chats and memory live in narrative_engine, which writes the story ([Architecture](#architecture)). All inference runs
 on your own machines: no cloud.
 
@@ -28,6 +28,10 @@ Text only: there is no voice, 3D avatar, desktop mode or assistant mode here. Th
 ## Features
 
 ### RPG campaigns
+
+- **A guided start**: a new player can play the town that comes with Whimsy, or set up a story in five steps (world, era,
+  cast, you, the beginning), each explained with examples, with the AI to suggest or write any of it
+- **Play one of the cast**: be someone new, or Corwin where the books start; there is then one of them in the story
 
 - **Worlds and eras**: a world (Amber, say) and the times in it, each with rules, narrator guidance, a cast of library cards, and a **lorebook where every fact
   says who may know it**: everyone, the family, only those listed, the narrator alone, or hidden
@@ -136,7 +140,7 @@ Runs as a Podman container on the shared `ai-net` network.
 
 **Characters from npc_maker** (`NPC_MAKER_PLAN.md`). With `WHIMSY_NPC_MAKER=on` (off by default), each player's
 project moves its characters to npc_maker after their next sign-in, keeping every id, so campaigns and chats are
-untouched. Then the Studio has npc_maker's Looks and portrait panel, the rail gets a **Portrait style** screen,
+untouched. Then the Studio has npc_maker's Looks and portrait panel, People gets a **Portrait style** tab,
 and Create with AI makes characters with npc_maker's interview. Whimsy sends the player's own sign-in with every call;
 the browser never holds it.
 

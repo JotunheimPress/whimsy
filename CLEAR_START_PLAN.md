@@ -204,6 +204,19 @@ None.
 - Check: both stories open and answer a first turn, with one of the played character and not two; `smoke_web` passes.
 - Needs: S-1 to S-8, and narrative_engine's part live
 - Ticket: #28
+- Tried 2026-12-28, not live yet. Two stories, each made twice with the real model on a scratch copy of the live
+  narrative_engine: an invented one with someone new, and Amber, playing Corwin. All four started and answered a first turn, with one
+  of the played character. A step takes the model 20 to 90 s with two running at once. What was wrong:
+  - The cast came as objects, not lines, so everyone was called `{"Name"` → read as the lines they stand for (`creator._line`).
+  - `present` held whole lines or "Sera (you)", so nobody was found → only the name counts.
+  - Cast lines were cut mid-word at 300 characters → 500. One idea came instead of three → the prompt shows three.
+  - For an invented world it offered Undertale → it is told to make up a new one.
+  - **Not fixable here: the model gets Amber wrong** (Random is king when the books start, Corwin was in a coma). The page marks it "AI,
+    not checked", and the guide says to type the facts that matter or add a document.
+  - The smoke test also found Play and "Write one yourself" usable before their page had loaded: Play then said to make a world
+    first. They wait now.
+- `smoke_web`, in parts side by side: all pass with no console errors (pages, setup, cast, chat, people and settings on the tests'
+  engine; studio, campaigns and packs on the scratch narrative_engine). The Hub's part needs a hub folder and wasn't run.
 
 ## Likely failures
 
@@ -247,3 +260,5 @@ None.
   the wizard. "Build a world" on Worlds still starts the longer interview, which asks about places, groups and secrets too. (Claude)
 - **D-25: The Hub, which reached `master` meanwhile, is a tab under Worlds,** beside Import: both bring in what someone else made. It has
   characters and portrait styles as well; if they are hard to find there, People can link to them. (Claude)
+- **D-26: `smoke_web` runs in named parts** (`WHIMSY_SMOKE=pages,cast`), so they can go side by side. Without it, all run. Its adventure
+  pack steps were rewritten: they still expected the button that left the Saves tab earlier. (Claude)

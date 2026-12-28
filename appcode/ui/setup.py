@@ -224,7 +224,7 @@ class SetupView:
     def _person(self, i: int, name: str, about: str) -> str:
         return (f'<div class="pt-setup-person" data-p="1"><label class="pt-field"><span>Name</span><input type="text" id="ns-p{i}-name" '
                 f'maxlength="80" value="{esc(name)}" placeholder="Mara Vell"></label>'
-                f'<label class="pt-field"><span>Who are they?</span><input type="text" id="ns-p{i}-about" maxlength="210" value="{esc(about)}" '
+                f'<label class="pt-field"><span>Who are they?</span><input type="text" id="ns-p{i}-about" maxlength="410" value="{esc(about)}" '
                 'placeholder="The lamplighter. Dry, patient, fiercely private"></label>'
                 f'<button class="pt-ibtn" data-out="1" aria-label="Take out {esc(name or "this person")}"><i class="mdi mdi-close"></i></button></div>')
 
