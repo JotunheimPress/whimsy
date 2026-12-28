@@ -1,5 +1,5 @@
-"""Share to the hub… (jp-parent docs/spec-content-hub.md S-8), for admins: a World, an era or a character of theirs goes into
-the hub on this machine, after they have said what it is and read every text that goes out (D-20).
+"""Share to the hub… (jp-parent docs/spec-content-hub.md S-8), for admins: a World, an era, a character or a portrait style of
+theirs goes into the hub on this machine, after they have said what it is and read every text that goes out (D-20).
 
 What goes out is what was last saved, and only what was read: if it changed since, it has to be read again. npc_maker
 decides who may publish, whatever this page shows.
@@ -23,10 +23,11 @@ def share_button(app) -> str:
 
 
 class ShareDialog:
-    """`kind`: "world" (a World or an era) or "character"."""
+    """`kind`: "world" (a World or an era), "character" or "style"."""
 
-    def __init__(self, app, kind: str, item_id: str) -> None:
+    def __init__(self, app, kind: str, item_id: str, done=None) -> None:
         self.app, self.kind, self.item_id = app, kind, item_id
+        self.done = done                       # awaited once it is in the hub
         self.modal: Modal | None = None
         self.read: tuple | None = None         # (what was said, the mark of what was read)
         self.busy = False
@@ -123,3 +124,5 @@ class ShareDialog:
             return
         toast(f'{r["item"]["name"]} version {r["item"]["version"]} is in the hub {r["item"]["source"]}.', "success", 6000)
         self.modal.close()
+        if self.done is not None:
+            await self.done()

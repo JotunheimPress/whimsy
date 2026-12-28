@@ -60,8 +60,8 @@ def test_no_more_than_five_chats_and_someone_to_talk_to():
     assert play_rows.talk(EMPTY) == "#/create" and play_rows.talk(shell(characters=[{"id": "m"}])) == "#/discover"
 
 
-def test_the_menu_has_four_parts_and_every_address_belongs_to_one():
-    assert [label for _, label, _ in menu.MENU + menu.FOOT] == ["Play", "Worlds", "People", "Chats", "Settings", "Guide"]
+def test_the_menu_has_five_parts_and_every_address_belongs_to_one():
+    assert [label for _, label, _ in menu.MENU + menu.FOOT] == ["Play", "Worlds", "People", "Chats", "Hub", "Settings", "Guide"]
     text = (ROOT / "appcode/whimsy.py").read_text(encoding="utf-8")
     screens = re.findall(r'"([\w-]+)": \w+View\b', text[text.index("SCREENS = {"):text.index("THEMES = [")])
     assert {"play", "discover", "create", "chats", "personas", "presets", "settings", "chat", "campaigns", "campaign",
@@ -75,3 +75,4 @@ def test_portrait_style_is_a_tab_only_on_npc_maker():
     assert [t[0] for t in menu.tabs("personas", False)] == ["discover", "personas"]
     assert [t[0] for t in menu.tabs("personas", True)] == ["discover", "personas", "portrait-style"]
     assert menu.tabs("campaigns", False)[1] == ("campaigns", "Campaigns", True) and menu.tabs("chat", True) == []
+    assert menu.part("hub") == "hub" and menu.href("hub") == "#/hub" and menu.tabs("hub", True) == []

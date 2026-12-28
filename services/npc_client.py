@@ -284,6 +284,13 @@ class NpcMaker:
         pick = {"id": hub_id, "version": version, "source": source, "name_taken": "beside" if again else "keep"}
         return await self._call("POST", "/hub/add", json_body={"styles": [pick], "characters": []}, timeout=SLOW_TIMEOUT)
 
+    async def style_hub_item(self, template_id: str, about: Dict[str, Any], preview: bool = False) -> Any:
+        """One of the project's own styles as a content hub item: its next version's file, or with `preview` every
+        text that would go out, with nothing saved."""
+        got = await self._call("POST", f"/portrait-templates/{_q(template_id)}/hub-item{'?preview=true' if preview else ''}",
+                               json_body=about, timeout=SLOW_TIMEOUT, raw=not preview)
+        return got if preview else got.content
+
     async def publish_hub_item(self, data: bytes) -> Dict[str, Any]:
         """An item's file into the hub on npc_maker's machine: the item as it is listed. Admins only (403)."""
         return await self._call("POST", "/hub/items", root=True, content=data, content_type="application/zip",

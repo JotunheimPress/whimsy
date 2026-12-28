@@ -15,6 +15,7 @@ OLD_ENGINE = "The story engine needs updating before it can read a hub."
 OLD_MAKER = "npc_maker needs updating before it can use the hub."
 
 ONLY_ADMINS = "Only an admin shares to the hub."
+STYLE_IDS = {"kind", "id", "basis", "rating", "published_at", "schema", "family", "sampler", "scheduler", "fallback"}
 ASKED = (("by", "who it is by"), ("basis", "what it is"), ("rating", "who it is for"))
 
 
@@ -249,10 +250,22 @@ class HubPage:
             return None, {"ok": False, "error": ONLY_ADMINS}
         return ne, None
 
-    @staticmethod
-    async def _make(ne, kind: str, item_id: str, said: dict, preview: bool):
+    def _maker(self):
+        from services import npc_client
+
+        return npc_client.for_player(self._cur)
+
+    async def _make(self, ne, kind: str, item_id: str, said: dict, preview: bool):
+        """The item's file, or its preview: a style from npc_maker, anything else from narrative_engine."""
         said = said if isinstance(said, dict) else {}
         body = {k: str(said.get(k) or "").strip() for k in ("by", "about", "basis", "rating", "notes")}
+        if kind == "style":
+            got = await self._maker().style_hub_item(item_id, body, preview)
+            if not preview:
+                return got
+            # npc_maker doesn't say which are words for programs; its id and date are new in every preview.
+            return {"left_out": [], "picture": False, **got, "texts": [
+                {**t, "id": t["where"].rsplit(" › ", 1)[-1] in STYLE_IDS} for t in got["texts"]]}
         if said.get("style"):
             body["suggests"] = [{"kind": "style", "id": str(said["style"]), "name": str(said.get("style_name") or "")}]
         make = ne.template_hub_item if kind == "character" else ne.world_hub_item
@@ -272,11 +285,18 @@ class HubPage:
             ne, no = await self._admin()
             if no:
                 return no
-            got = await (ne.get_template(item_id) if kind == "character" else ne.get_world(item_id))
+            if kind == "style":
+                own = (await self._maker().templates()).get("templates") or []
+                t = next((t for t in own if t["id"] == item_id and not t.get("built_in")), None)
+                if t is None:
+                    return {"ok": False, "error": "Only a style of your own can be shared: copy this one first."}
+                got = {"id": t["id"], "name": (t.get("template") or {}).get("name"), "extra": {"hub": t.get("hub")}}
+            else:
+                got = await (ne.get_template(item_id) if kind == "character" else ne.get_world(item_id))
             items = (await ne.list_hub_items()).get("items") or []
         except Exception as exc:  # noqa: BLE001
             return _failed(exc)
-        what = "character" if kind == "character" else "setting" if got.get("kind") == "setting" else "era"
+        what = kind if kind in ("character", "style") else "setting" if got.get("kind") == "setting" else "era"
         h = (got.get("extra") or {}).get("hub")
         pub = h.get("published") if isinstance(h, dict) and isinstance(h.get("published"), dict) else {}
         last = _find(items, what, pub["id"]) if pub.get("id") and pub.get("of") == got["id"] else None

@@ -33,7 +33,7 @@ PARTS = ("pages", "cast", "studio", "people", "campaigns", "settings")       # w
 if os.environ.get("WHIMSY_SMOKE"):
     PARTS = tuple(p for w in os.environ["WHIMSY_SMOKE"].split(",") for p in (("hub", *PARTS) if w == "hub+" else (w,)))
 # Each address and the part of the menu it lights up (ui/menu.py), "" for none.
-ROUTES = {"play": "play", "worlds": "worlds", "campaigns": "worlds", "packs": "worlds", "hub": "worlds", "discover": "people",
+ROUTES = {"play": "play", "worlds": "worlds", "campaigns": "worlds", "packs": "worlds", "hub": "hub", "discover": "people",
           "personas": "people", "create": "people", "chats": "chats", "relationships": "chats", "create-ai": "",
           "settings": "settings", "help": "help"}
 
@@ -756,6 +756,33 @@ def share_steps(page) -> None:
     page.wait_for_selector("[data-share]", state="detached", timeout=5_000)
     assert page.locator(".pt-modal").count() == 1
     page.keyboard.press("Escape")
+
+    # A portrait style: one's own has the button, a preset doesn't. Sharing it changes its revision, so it is edited after.
+    page.evaluate("location.hash = '#/portrait-style'")
+    page.locator("[data-tpl]:has-text('preset')").first.click()
+    page.wait_for_selector("[data-act=copy]", timeout=20_000)
+    assert page.locator("[data-act=share]").count() == 0
+    page.locator("[data-tpl]:has-text('Smoke Ink')").first.click()
+    page.screenshot(path=str(SHOTS / "style-share-button.png"))
+    page.click("[data-act=share]")
+    fill()
+    page.click("[data-share=read]")
+    page.wait_for_selector("#hub-out li:has-text('ink drawing')", timeout=20_000)
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(SHOTS / "hub-share-style.png"))
+    page.click("[data-share=send]")
+    page.wait_for_selector("text=version 1 is in the hub Halo.", timeout=20_000)
+    page.wait_for_timeout(800)
+    page.click("[data-act=edit]")
+    page.fill("[data-tf=name]", "Smoke Ink Two")
+    page.click("[data-act=save]")
+    page.wait_for_selector("[data-tpl]:has-text('Smoke Ink Two')", timeout=20_000)
+    page.click(".pt-nav [data-tile=hub]")
+    page.wait_for_selector(".pt-nav [data-tile=hub].on, .pt-nav [data-tile=hub][aria-current]", timeout=10_000)
+    page.evaluate("location.hash = '#/hub/style'")
+    page.wait_for_function("document.querySelectorAll('[data-item^=smoke-ink-]').length === 2", timeout=20_000)
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(SHOTS / "hub-menu.png"))
 
 
 def main() -> int:

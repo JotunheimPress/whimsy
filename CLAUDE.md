@@ -214,8 +214,8 @@ data/u/<uid>/creators/  # Create with AI's interviews
 - **The Hub** (jp-parent `docs/spec-content-hub.md` S-7; `appcode/bff/hub.py`): narrative_engine adds Worlds, eras and characters
   (`…/hub/*`), npc_maker portrait styles; Whimsy reads no hub itself. An era asks which World, which characters, then
   shows the dry run. The page is told how many secrets an item has, never what they say, and a style is never made the
-  default. **Sharing** (S-8, admins; `ui/hub_share.py`, `HubPage.share_*`): narrative_engine makes the file, npc_maker
-  takes it with the admin's own token and checks again; only the texts that were read go out (`_read_mark`), since making a file
+  default. **Sharing** (S-8, admins; `ui/hub_share.py`, `HubPage.share_*`): narrative_engine makes the file (npc_maker a
+  portrait style's), npc_maker takes it with the admin's own token and checks again; only the texts that were read go out (`_read_mark`), since making a file
   uses up a version. The page already says World and Era for `setting` and `world`. Tests: `test_hub`; in a browser over real services,
   `WHIMSY_SMOKE=hub` with `tests/seed_hub.py`.
 - **Import any character file** (#26): `card_io.import_card_bytes` imports a standard card (V2/V3, a bare card dict,
@@ -238,7 +238,7 @@ async exports are awaited directly, sync ones get `_async`; never destroy a prox
 
 | file | what |
 |---|---|
-| `whimsy.py` | the shell: menu (Play, Worlds, People, Chats; recent campaigns and chats except on Play; persona menu, theme, sign out), the tabs under it, top bar (search, model status, Create), hash routing, mobile drawer |
+| `whimsy.py` | the shell: menu (Play, Worlds, People, Chats, Hub; recent campaigns and chats except on Play; persona menu, theme, sign out), the tabs under it, top bar (search, model status, Create), hash routing, mobile drawer |
 | `ui/menu.py` | the menu and its tabs as data, and which part an address lights up |
 | `ui/play.py` · `ui/play_rows.py` | **Play**, home: the last story, unfinished setups, others; for a new player, the ready-made story or the guided setup · its rows, no browser |
 | `ui/setup.py` · `ui/setup_text.py` | the guided setup at `#/new-story` (CLEAR_START_PLAN.md S-8), over `services/creator_story.py` · its words, no browser |

@@ -22,6 +22,7 @@ from wapyt import message
 
 from bff.portraits import Portraits
 from ui.common import Listeners, attr, closest, download_json, esc, failed, spawn, toast, waiting
+from ui.hub_share import ShareDialog, share_button
 
 CANDIDATE_URL = "/pmedia/portrait-candidates/{}"
 
@@ -394,6 +395,7 @@ class PortraitStyleView:
                            'to import elsewhere"><i class="mdi mdi-file-export-outline"></i>Export</button>')
         if can and not editing:
             if not self._locked(t):
+                buttons.append(share_button(self.app))
                 buttons.append('<button class="pt-btn primary" data-act="edit"><i class="mdi mdi-pencil-outline"></i>Edit</button>')
             buttons.append('<button class="pt-btn" data-act="copy"><i class="mdi mdi-content-copy"></i>Copy</button>')
             if not t["is_default"]:
@@ -538,6 +540,8 @@ class PortraitStyleView:
         if which == "edit":
             self.draft = copy.deepcopy(t["template"])
             self.root.querySelector("#tpl-edit").innerHTML = self._editor()
+        elif which == "share":
+            spawn(ShareDialog(self.app, "style", t["id"], self.load).open(), "share to the hub")
         elif which == "copy":
             self.draft = copy.deepcopy(t["template"])
             self.draft["name"] = (t["template"]["name"] + " (copy)")[:60]
