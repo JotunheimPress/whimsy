@@ -38,7 +38,7 @@ None.
 - Check: `tests/test_words.py` finds no "scenario" in the text of any screen; the suite passes; every screen is looked
   at in a browser, on a phone's width too.
 - Needs: nothing.
-- Ticket:
+- Ticket: #8
 
 ### [ ] S-2: a world can be a setting, or build on one
 - Files: `appcode/ui/worlds.py`, `appcode/bff/campaigns.py`, `services/catalog.py`, `models/schema.py`,
@@ -48,7 +48,7 @@ None.
 - Check: tests for saving, replacing and the refusals; a browser look. `test_the_routes_match_narrative_engines_spec`
   passes again: the campaign member and player routes it lacks go on its unused list.
 - Needs: narrative_engine S-1
-- Ticket:
+- Ticket: #9
 
 ### [ ] S-3: a campaign has its own rules and says what it changes
 - Files: `appcode/ui/people.py`, `appcode/bff/people.py`, `services/catalog.py`, `models/schema.py`,
@@ -57,7 +57,7 @@ None.
   the world's cast, lore and events.
 - Check: each field survives a save and a reload; an old campaign opens and saves unchanged.
 - Needs: S-2, narrative_engine S-2 and S-3
-- Ticket:
+- Ticket: #10
 
 ### [ ] S-4: timelines are edited and followed
 - Files: `appcode/ui/timeline.py` (new), `appcode/ui/worlds.py`, `appcode/ui/people.py`, `appcode/ui/campaign.py`,
@@ -68,21 +68,21 @@ None.
   "It didn't happen".
 - Check: tests; in a browser, no coming event the character doesn't know of is in any answer the playthrough's page gets.
 - Needs: S-3, narrative_engine S-4 and S-6
-- Ticket:
+- Ticket: #11
 
 ### [ ] S-5: a playthrough can be moved
 - Files: `appcode/ui/campaign.py`, `appcode/bff/campaigns.py`, `services/ne_client.py`, `tests/test_campaigns_ne.py`.
 - Values: "Move to another world…" shows the dry run first: what would be missing, by name.
 - Check: a test for each answer of the dry run; Cancel writes nothing.
 - Needs: S-2, narrative_engine S-8
-- Ticket:
+- Ticket: #12
 
 ### [ ] S-6: live on the workstation
 - **Changes a running service: ask first**, together with narrative_engine S-9. S-1 may go live before
   the rest, if the owner likes it. Undo: the tagged rollback image.
 - Check: the suite passes; after the restart the owner's worlds and campaigns open.
 - Needs: S-1 to S-5
-- Ticket:
+- Ticket: #13
 
 ## Likely failures
 

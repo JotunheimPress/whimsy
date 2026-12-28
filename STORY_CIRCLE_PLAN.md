@@ -37,7 +37,7 @@ None.
 - Check: tests for each field, and for a playthrough begun before this; with an older narrative_engine the controls
   are hidden.
 - Needs: narrative_engine S-2
-- Ticket:
+- Ticket: #14
 
 ### [ ] S-2: a Story tab tells what has happened
 - Files: `appcode/ui/story_tab.py` (new), `appcode/ui/campaign.py`, `appcode/bff/campaigns.py`,
@@ -47,13 +47,13 @@ None.
   needed.
 - Check: tests; in a browser, a marker placed in a planned beat is in no answer the server sends, Debug included.
 - Needs: S-1, narrative_engine S-7
-- Ticket:
+- Ticket: #15
 
 ### [ ] S-3: live on the workstation
 - **Changes a running service: ask first**, together with narrative_engine S-8. Undo: the tagged rollback image.
 - Check: the suite passes; existing playthroughs open with the story off.
 - Needs: S-2
-- Ticket:
+- Ticket: #16
 
 ## Likely failures
 
