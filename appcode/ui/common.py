@@ -78,13 +78,26 @@ def closest(event, selector: str):
     return target.closest(selector) if target and hasattr(target, "closest") else None
 
 
+# The last version seen of each picture, by address. One address per picture on every screen, so the browser
+# loads it once; a new version is a new address, so a changed picture shows without reloading the page.
+_versions: dict = {}
+
+
+def _picture(address: str, version: str = "") -> str:
+    if version:
+        _versions[address] = str(version)
+    seen = _versions.get(address)
+    return address + (f"?v={js.encodeURIComponent(seen)}" if seen else "")
+
+
 def portrait_url(card_id: str, version: str = "") -> str:
-    return f"/pmedia/card/{js.encodeURIComponent(card_id)}.png" + (
-        f"?v={js.encodeURIComponent(version)}" if version else "")
+    """`version` (the card's updated_at) where the screen has it; other screens use the last one seen."""
+    return _picture(f"/pmedia/card/{js.encodeURIComponent(card_id)}.png", version)
 
 
-def persona_url(persona_id: str) -> str:
-    return f"/pmedia/persona/{js.encodeURIComponent(persona_id)}.png"
+def persona_url(persona_id: str, version: str = "") -> str:
+    """`version` only when its picture has just been changed: personas list no updated_at."""
+    return _picture(f"/pmedia/persona/{js.encodeURIComponent(persona_id)}.png", version)
 
 
 def avatar_html(name: str, url: str = "", size: int = 38, cls: str = "") -> str:

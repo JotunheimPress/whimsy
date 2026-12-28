@@ -53,6 +53,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pytincture import PytinctureConfig, create_app  # noqa: E402
 
 import main  # noqa: E402  — Whimsy itself
+from whimsy_web.image_cache import ImageCache  # noqa: E402
 from whimsy_web.login_page import NOTICES, LoginPageMiddleware, check_at_startup  # noqa: E402
 from whimsy_web.media import router as media_router  # noqa: E402
 from whimsy_web.sign_in_failover import SignInFailover  # noqa: E402
@@ -201,6 +202,7 @@ def build_web_app():
 
     application.router.lifespan_context = lifespan
 
+    application.add_middleware(ImageCache)               # outside pytincture's no-store
     application.add_middleware(LocalhostRedirect)
     application.add_middleware(LanAsLoopback)            # last added = outermost
     return application

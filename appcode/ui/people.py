@@ -62,7 +62,6 @@ class PersonasView:
         if self.root is None or failed(r, "list your personas"):
             return
         self.data = r
-        self.stamp = str(js.Date.now())          # personas have no updated_at: bust per load
         self.render()
         if self.open_id:
             p = next((x for x in r.get("personas") or [] if x["id"] == self.open_id), None)
@@ -73,7 +72,7 @@ class PersonasView:
     def render(self) -> None:
         cards = []
         for p in self.data.get("personas") or []:
-            url = persona_url(p["id"]) + f"?v={self.stamp}" if p.get("has_portrait") else ""
+            url = persona_url(p["id"]) if p.get("has_portrait") else ""
             active = p["id"] == self.data.get("active")
             cards.append(
                 f'<article class="pt-pcard{" on" if active else ""}" data-edit="{esc(p["id"])}" tabindex="0">'
@@ -322,6 +321,8 @@ class PersonaEditor:
         r = await People().save_persona(self.p.get("id", ""), fields, self.portrait, self.remove)
         if failed(r, "save the persona"):
             return
+        if self.p.get("id") and (self.portrait or self.remove):
+            persona_url(self.p["id"], str(js.Date.now()))      # every screen asks for the new picture
         self.modal.close()
         toast(f"{fields['name']} saved.", "success")
         await self.view.app.refresh()
