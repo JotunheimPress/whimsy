@@ -127,6 +127,29 @@ class Files:
                        "personas": named(gone["players"])},
             "keep": keep, "done": not dry_run and not failed, "failed": failed})
 
+    def _pack_items(self, project: str, files: dict, world: dict | None = None) -> None:
+        """A seed pack's cast, personas and campaigns, each found again by its seed id; what is there is left alone."""
+        store = lambda kind: self.ne.store(kind, project)                       # noqa: E731
+        world = world or next((w for w in store("worlds").values() if w.get("seed_id") == files["world.json"]["id"]), None)
+        if world is None:
+            return
+        ids: dict = {}
+        for folder, kind in (("characters", "templates"), ("personas", "players"), ("scenarios", "scenarios")):
+            for path, d in files.items():
+                if not path.startswith(folder + "/") or not d.get("name"):
+                    continue
+                old = next((x for x in store(kind).values() if x.get("seed_id") == d["id"]), None)
+                new = {"id": uuid.uuid4().hex, "project_id": project, "seed_id": d["id"], "name": d["name"]}
+                if kind == "players":
+                    new["image"] = None                  # narrative_engine always sends it
+                if kind == "scenarios":
+                    new.update(world_id=world["id"], player_id=ids.get(d.get("player_id"), ""),
+                               cast=[ids[c] for c in d.get("cast") or [] if c in ids])
+                item = old or new
+                ids[d["id"]] = item["id"]
+                store(kind)[item["id"]] = item
+        world.setdefault("cast", [ids[c] for c in files["world.json"].get("cast") or [] if c in ids])
+
     def handle(self, req):
         import httpx
 
@@ -169,12 +192,14 @@ class Files:
                 return httpx.Response(200, json={"world": name, "created": [f"world {name}"], "updated": [], "kept": [],
                                                  "warnings": warn, "skipped": [], "world_id": wj["id"],
                                                  "dry_run": True})
+            self._pack_items(project, files)
             kept = [w for w in self.ne.store("worlds", project).values() if w.get("seed_id") == files["world.json"]["id"]]
             if kept:
                 return httpx.Response(200, json={"world": name, "created": [], "updated": [], "kept": [f"world {name}"],
                                                  "warnings": [], "skipped": [], "world_id": kept[0]["id"]})
             w = {"id": uuid.uuid4().hex, "project_id": project, "name": name, "seed_id": files["world.json"]["id"]}
             self.ne.store("worlds", project)[w["id"]] = w
+            self._pack_items(project, files, w)
             return httpx.Response(200, json={"world": name, "created": [f"world {name}", "template Mara"], "updated": [],
                                              "kept": [], "warnings": ["scenario arrival: names nobody"],
                                              "skipped": [], "world_id": w["id"]})

@@ -102,7 +102,7 @@ None.
 - Ticket: #21
 - Done 2026-12-28: tests/test_play.py → 7 passed (the four states, the menu, every address); whole suite → 550 passed, 1 skipped, 1 failed (test_the_routes_match_narrative_engines_spec, which fails without this too: the sibling checkout is on another branch); Chromium at 1280 and 390 px: every old address opens, no page errors, no cards on the home page; with the server unreachable it says so and Try again works.
 
-### [ ] S-3: Lantern Harbor can be played with one button
+### [x] S-3: Lantern Harbor can be played with one button
 - Files: `Containerfile` (copies `examples/worlds/lantern_harbor`), `services/ready_made.py` (new), `appcode/bff/campaigns.py`,
   `appcode/ui/play.py`, `tests/test_ready_made.py` (new).
 - Interfaces: `Campaigns.play_ready_made() -> {"ok", "id"}`: imports the pack with `import_seed_pack`, then starts Arrival as Wren
@@ -111,6 +111,7 @@ None.
   adds none. The built image has the pack.
 - Needs: S-2
 - Ticket: #22
+- Done 2026-12-28: tests/test_ready_made.py → 4 passed (1 era, 3 cast, Wren, Arrival and one story; a second press adds none; the pack is safe to import again by its seed ids); whole suite → 554 passed, 1 skipped and the known routes test; a test image was built and has the pack; pressed twice quickly in Chromium it starts one story and opens it. Not tried on the real narrative_engine (S-9).
 
 ### [ ] S-4: Worlds shows how it fits together, and People holds cast and personas
 - Files: `appcode/ui/worlds.py`, `appcode/ui/world_rows.py`, `appcode/ui/discover.py`, `appcode/ui/people.py`,

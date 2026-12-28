@@ -163,6 +163,23 @@ class Campaigns:
                 out["story_off"] = True
         return out
 
+    async def play_ready_made(self) -> dict:
+        """Add Lantern Harbor and start its campaign as Wren Hale; a story of it already there is opened instead."""
+        from services import ready_made
+
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        try:
+            got = await ready_made.add(cur)
+        except ready_made.NotHere as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        if got["latest"]:
+            return {"ok": True, "id": got["latest"]}
+        return await self.create(got["world_id"], got["persona_id"], got["scenario_id"], got["name"])
+
     async def delete(self, campaign_id: str) -> dict:
         from services import campaign_view
 

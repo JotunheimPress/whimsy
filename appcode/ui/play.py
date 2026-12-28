@@ -6,8 +6,9 @@ ui/play_rows.py.
 """
 from __future__ import annotations
 
+from bff.campaigns import Campaigns
 from ui.play_rows import chats, error, home, latest, others, talk
-from ui.common import Listeners, ago, closest, esc, spawn
+from ui.common import Listeners, ago, closest, esc, failed as told, spawn
 
 FIRST = "Play a story as one of the people in it."
 LEAD = ("You pick a world and who you are. You write what your character does, and Whimsy tells what happens and "
@@ -72,9 +73,12 @@ class PlayView:
 
     def _first(self, shell: dict) -> str:
         return (f'<h1 class="pt-h1 big">{esc(FIRST)}</h1><p class="pt-lead">{esc(LEAD)}</p><div class="pt-ways">'
+                + _way("Play a ready-made story", "Lantern Harbor: a foggy harbour town where lanterns hold the memories of "
+                       "the drowned. World, cast and opening are done.",
+                       '<button class="pt-btn primary" data-ready="1">Play Lantern Harbor</button>')
                 + _way("Build a world", "From a book, film or game you love, or your own idea. The AI asks one question "
                        "at a time and can answer for you.",
-                       '<button class="pt-btn primary" data-build="1">Build a world</button>')
+                       '<button class="pt-btn" data-build="1">Build a world</button>')
                 + _way("Just talk to someone", "No world, no plot. Make or import one character and start a chat.",
                        f'<a class="pt-btn" href="{talk(shell)}">Start a chat</a>')
                 + '</div><p class="pt-play-more">Have a file from someone? <a href="#/packs">Import a world, story or '
@@ -113,6 +117,24 @@ class PlayView:
         elif closest(ev, "[data-build]") and not self.starting:
             self.starting = True                      # a double click starts one interview
             spawn(self._build(), "build a world")
+        elif closest(ev, "[data-ready]") and not self.starting:
+            self.starting = True
+            spawn(self._ready_made(closest(ev, "[data-ready]")), "play Lantern Harbor")
+
+    async def _ready_made(self, button) -> None:
+        button.disabled, button.textContent = True, "Getting it ready…"
+        r = {}
+        try:
+            r = await Campaigns().play_ready_made()
+        finally:
+            self.starting = False
+            if not r.get("ok"):
+                button.disabled, button.textContent = False, "Play Lantern Harbor"
+        if told(r, "start Lantern Harbor"):
+            return
+        spawn(self.app.refresh(), "shell")
+        if self.root is not None:                     # still here: don't pull the player back from another page
+            self.app.go(f"campaign/{r['id']}")
 
     async def _build(self) -> None:
         from ui.creator import start_ai
