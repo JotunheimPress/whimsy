@@ -15,7 +15,7 @@ OLD_ENGINE = "The story engine needs updating before it can read a hub."
 OLD_MAKER = "npc_maker needs updating before it can use the hub."
 
 ONLY_ADMINS = "Only an admin shares to the hub."
-ASKED = (("by", "who it is by"), ("basis", "what it is"), ("licence", "its licence"), ("rating", "who it is for"))
+ASKED = (("by", "who it is by"), ("basis", "what it is"), ("rating", "who it is for"))
 
 
 def _failed(exc) -> dict:
@@ -252,7 +252,7 @@ class HubPage:
     @staticmethod
     async def _make(ne, kind: str, item_id: str, said: dict, preview: bool):
         said = said if isinstance(said, dict) else {}
-        body = {k: str(said.get(k) or "").strip() for k in ("by", "about", "basis", "licence", "rating", "notes")}
+        body = {k: str(said.get(k) or "").strip() for k in ("by", "about", "basis", "rating", "notes")}
         if said.get("style"):
             body["suggests"] = [{"kind": "style", "id": str(said["style"]), "name": str(said.get("style_name") or "")}]
         make = ne.template_hub_item if kind == "character" else ne.world_hub_item
@@ -281,7 +281,7 @@ class HubPage:
         pub = h.get("published") if isinstance(h, dict) and isinstance(h.get("published"), dict) else {}
         last = _find(items, what, pub["id"]) if pub.get("id") and pub.get("of") == got["id"] else None
         return {"ok": True, "name": got.get("name") or "", "kind": what,
-                "last": {k: last.get(k) for k in ("version", "by", "about", "basis", "licence", "rating")} if last else None,
+                "last": {k: last.get(k) for k in ("version", "by", "about", "basis", "rating")} if last else None,
                 "suggested": [s["id"] for s in (last or {}).get("suggests") or [] if s["kind"] == "style"],
                 "styles": [{"id": i["id"], "name": i["name"]} for i in items if i["kind"] == "style"]}
 
