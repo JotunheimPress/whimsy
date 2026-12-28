@@ -34,6 +34,13 @@ def esc(value) -> str:
 
 
 def toast(text: str, kind: str = "info", timeout_ms: int = 4000) -> None:
+    # wapyt shows four at most, and to make room it dismisses the oldest until it is gone. One that is fading out was
+    # dismissed already and stays for 200 ms: it would try for ever, and the page freezes. So make the room here.
+    host = js.document.querySelector(".wapyt-toasts")
+    while host and host.children.length >= 4:
+        oldest = host.firstElementChild
+        message.dismiss(oldest.id)
+        oldest.remove()
     message.toast(text, kind=kind, timeout_ms=timeout_ms)
 
 
@@ -264,7 +271,10 @@ class Modal:
 
     def _key(self, ev) -> None:
         # A wapyt dialog (confirm) on top owns Escape; only close when we are topmost.
-        if ev.key == "Escape" and not js.document.querySelector(".wapyt-msg-overlay"):
+        if ev.key != "Escape" or js.document.querySelector(".wapyt-msg-overlay"):
+            return
+        veils = js.document.querySelectorAll(".pt-modal-veil")       # one may be open over another
+        if veils.item(veils.length - 1) == self.overlay:
             self.close()
 
     def set_html(self, inner_html: str) -> None:

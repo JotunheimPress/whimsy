@@ -214,7 +214,9 @@ data/u/<uid>/creators/  # Create with AI's interviews
 - **The Hub** (jp-parent `docs/spec-content-hub.md` S-7; `appcode/bff/hub.py`): narrative_engine adds Worlds, eras and characters
   (`…/hub/*`), npc_maker portrait styles; Whimsy reads no hub itself. An era asks which World, which characters, then
   shows the dry run. The page is told how many secrets an item has, never what they say, and a style is never made the
-  default. The page already says World and Era for `setting` and `world`. Tests: `test_hub`; in a browser over real services,
+  default. **Sharing** (S-8, admins; `ui/hub_share.py`, `HubPage.share_*`): narrative_engine makes the file, npc_maker
+  takes it with the admin's own token and checks again; only the texts that were read go out (`_read_mark`), since making a file
+  uses up a version. The page already says World and Era for `setting` and `world`. Tests: `test_hub`; in a browser over real services,
   `WHIMSY_SMOKE=hub` with `tests/seed_hub.py`.
 - **Import any character file** (#26): `card_io.import_card_bytes` imports a standard card (V2/V3, a bare card dict,
   the old Pygmalion/W++ file) and raises `NeedsConversion` for anything else; the Studio sends the text to
@@ -248,6 +250,7 @@ async exports are awaited directly, sync ones get `_async`; never destroy a prox
 | `ui/campaigns.py` · `ui/campaign.py` · `ui/worlds.py` | campaign list + wizard · one campaign (story, cast circles, scene, saves) · world + lorebook editor |
 | `ui/adventure.py` · `ui/packs.py` | adventure packs: share and import · the Adventure Packs page |
 | `ui/hub.py` · `ui/hub_text.py` | the **Hub**: Worlds and eras, characters and portrait styles others shared, to add · its words |
+| `ui/hub_share.py` | **Share to the hub…**, for admins: what it is, every text that goes out, then the hub |
 | `ui/creator.py` | Create with AI |
 | `ui/portraits.py` | **Portrait style** (a project on npc_maker only) |
 | `ui/settings.py` | settings (narrative_engine's: model line, context window, memory), password, the guide |
