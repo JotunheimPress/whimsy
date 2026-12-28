@@ -113,7 +113,7 @@ None.
 - Ticket: #22
 - Done 2026-12-28: tests/test_ready_made.py → 4 passed (1 era, 3 cast, Wren, Arrival and one story; a second press adds none; the pack is safe to import again by its seed ids); whole suite → 554 passed, 1 skipped and the known routes test; a test image was built and has the pack; pressed twice quickly in Chromium it starts one story and opens it. Not tried on the real narrative_engine (S-9).
 
-### [ ] S-4: Worlds shows how it fits together, and People holds cast and personas
+### [x] S-4: Worlds shows how it fits together, and People holds cast and personas
 - Files: `appcode/ui/worlds.py`, `appcode/ui/world_rows.py`, `appcode/ui/discover.py`, `appcode/ui/people.py`,
   `appcode/bff/campaigns.py`, their tests.
 - Values: each World lists its eras by date; each era shows its cast by name and its campaigns with Play or Continue, "New
@@ -122,6 +122,7 @@ None.
   browser at both widths.
 - Needs: S-2
 - Ticket: #23
+- Done 2026-12-28: tests/test_eras.py → 17 passed (a world alone, an era with no cast or campaign, a World with no era, a second era for a world that was only an era, and that one failing); whole suite → 558 passed, 1 skipped and the known routes test; Chromium at 1280 and 390 px: no overflow, no page errors, a second era added to Lantern Harbor by hand. People's tabs came with S-2.
 
 ### [ ] S-5: You can play as one of the cast
 - Files: `services/adopt.py` (new), `services/catalog.py` (`PLAYER_FIELDS`), `models/schema.py` (`Persona.template_id`),

@@ -504,17 +504,22 @@ class Campaigns:
         try:
             characters, eras = await cards.names(cur), await campaign_view.has_eras(cur)
             worlds, personas = await catalog.worlds(cur), await catalog.personas(cur)
+            latest: dict[str, str] = {}                  # campaign -> its story played last
+            for c in await campaign_view.all_campaigns(cur):
+                if c.get("status", "active") in ("active", "paused"):
+                    latest.setdefault(c.get("scenario_id") or "", c["id"])
             scenarios: dict[str, list] = {}
             for sc in await catalog.presets(cur):
                 if sc.world_id:
-                    scenarios.setdefault(sc.world_id, []).append(sc.name)
+                    scenarios.setdefault(sc.world_id, []).append(
+                        {"id": sc.id, "name": sc.name, "latest": latest.get(sc.id, "")})
         except Exception as exc:  # noqa: BLE001 - narrative_engine's answer, else re-raised
             if (failed := ne_failure(exc)) is None:
                 raise
             return failed
-        # `scenarios`: each world's scenario names, so the page can say what to delete first (D-10). `eras`: whether
+        # `campaigns`: each era's, to play, go on with, or name when they must be deleted first (D-10). `eras`: whether
         # this narrative_engine has settings (WORLD_ERAS_PLAN.md S-2).
-        return {"ok": True, "worlds": [{**w.model_dump(), "scenarios": scenarios.get(w.id, [])} for w in worlds],
+        return {"ok": True, "worlds": [{**w.model_dump(), "campaigns": scenarios.get(w.id, [])} for w in worlds],
                 "characters": characters, "personas": [{"id": p.id, "name": p.name} for p in personas], "eras": eras}
 
     async def save_world(self, world_id: str, fields: dict) -> dict:
@@ -566,6 +571,38 @@ class Campaigns:
                 raise
             return failed
         return {"ok": True, "world": catalog.world_from_ne(saved).model_dump()}
+
+    async def add_second_era(self, era_id: str, world: str, first: str, second: str) -> dict:
+        """An era that stands alone gets a World and a second era (CLEAR_START_PLAN.md D-13): makes the World `world`,
+        puts the era in it as `first`, and makes `second` beside it. What was written stays with the first era. If the
+        era can't be put in it, the new World is taken away again."""
+        from services import catalog
+
+        world, first, second = (str(x or "").strip() for x in (world, first, second))
+        for name, field in ((world, "world"), (first, "first"), (second, "second")):
+            if not name:
+                return {"ok": False, "field": field, "error": "give all three a name"}
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        try:
+            stored = await catalog.raw(cur, "world", era_id or "")
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        if stored is None:
+            return {"ok": False, "error": "it isn't there any more"}
+        if stored.get("kind") == "setting" or stored.get("builds_on"):
+            return {"ok": False, "error": "it is in a World already: add the era there"}
+        made = await self.save_world("", {"name": world, "kind": "setting"})
+        if not made["ok"]:
+            return made
+        moved = await self.save_world(era_id, {"name": first, "builds_on": made["world"]["id"]})
+        if not moved["ok"]:
+            await self.delete_world(made["world"]["id"])
+            return moved
+        # The World and the first era stand, so if this fails the page shows them and the era is added as in any World.
+        added = await self.save_world("", {"name": second, "builds_on": made["world"]["id"]})
+        return added if added["ok"] else {**added, "moved": True}
 
     async def export_world(self, world_id: str) -> dict:
         """The world as a SillyTavern World Info file that also carries the whole world (narrative_engine's)."""

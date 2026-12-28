@@ -394,12 +394,19 @@ class PresetsView:
         self.packs = {m["scenario_id"]: m["pack"] for m in packs.get("made") or []} if packs.get("ok") else {}
         self.data = r
         self.render()
-        if self.open_id == "new" and self.editor is None:          # "New campaign", on the Campaigns page
-            self.editor = PresetEditor(self, None, campaign=True)
+        new, _, era = self.open_id.partition("/")
+        if new == "new" and self.editor is None:         # "New campaign", on Campaigns; new/<era>, on Worlds
+            self.editor = PresetEditor(self, None, campaign=True, world_id=era)
+            if era:
+                self.editor.modal._on_close = self._back_to_worlds
         p = next((x for x in r.get("presets") or [] if x["id"] == self.open_id), None) if self.open_id else None
         self.open_id = ""
         if p is not None and self.editor is None:
             self.editor = PresetEditor(self, p)
+
+    def _back_to_worlds(self) -> None:
+        if str(js.window.location.hash).startswith("#/presets/new/"):      # not when it closed because the player left
+            self.app.go("worlds")
 
     def render(self) -> None:
         names = {c["id"]: c["name"] for c in self.data.get("characters") or []}
@@ -463,12 +470,13 @@ class RelationshipsView(PresetsView):
 
 
 class PresetEditor:
-    def __init__(self, view: PresetsView, p, campaign: bool = False) -> None:
+    def __init__(self, view: PresetsView, p, campaign: bool = False, world_id: str = "") -> None:
         self.view = view
         self.p = p or {}
         new = not p
         if campaign and view.data.get("worlds"):
-            self.p = {"world_id": view.data["worlds"][0]["id"]}
+            ids = [w["id"] for w in view.data["worlds"]]
+            self.p = {"world_id": world_id if world_id in ids else ids[0]}
 
         def opts(items, current, any_label):
             return f'<option value="">{any_label}</option>' + "".join(

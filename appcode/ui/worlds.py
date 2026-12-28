@@ -15,7 +15,7 @@ from wapyt import message
 from bff.campaigns import Campaigns
 from ui.common import Listeners, Modal, attr, closest, download_json, esc, failed, spawn, toast
 from ui.timeline import TimelineEditor
-from ui.world_rows import by_setting, dates, inherited
+from ui.world_rows import inherited, tree
 
 VISIBILITY = [("public", "Everyone"), ("family", "Family"), ("restricted", "Only those listed"),
               ("narrator", "Narrator only"), ("undiscovered", "Hidden until found")]
@@ -84,20 +84,16 @@ class WorldsView:
 
     def mount(self, root) -> None:
         self.root = root
-        root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">where campaigns happen</div>'
-                          '<h1 class="pt-h1">Your <em>worlds</em></h1>'
-                          '<p class="pt-lead">A world is where stories happen: the Wizarding World, Amber. An era is one time in it, '
-                          'with its own cast and lore. Campaigns are played in an era and never change it. See them '
-                          'on <a href="#/campaigns">Campaigns</a>.</p>'
-                          '<div class="pt-form-actions pt-left"><button class="pt-btn primary" data-new="1">'
-                          '<i class="mdi mdi-plus"></i>New era</button>'
-                          '<button class="pt-btn" data-ai-world="1" title="The AI asks about the world, one question '
-                          'at a time, and can read your notes"><i class="mdi mdi-creation"></i>New world with AI</button>'
+        root.innerHTML = ('<div class="pt-page"><div class="pt-studio-head"><h1 class="pt-h1">Your <em>worlds</em></h1>'
+                          '<div class="pt-studio-headbtns"><button class="pt-btn primary" data-ai-world="1" title="The AI asks about '
+                          'the world, one question at a time, and can read your notes">Build a world</button>'
+                          '<button class="pt-btn" data-new="1">Write one yourself</button>'
                           '<label class="pt-btn" title="A SillyTavern World Info file, a character card (its lorebook) '
                           'or a world or era exported from Whimsy"><i class="mdi mdi-file-import-outline"></i>Import'
-                          '<input type="file" id="wd-import" accept=".json,application/json" hidden></label>'
-                          '<a class="pt-btn ghost" href="#/campaigns"><i class="mdi mdi-sword-cross"></i>Campaigns</a></div>'
-                          '<div class="pt-chatlist" id="wd-list"></div></div>')
+                          '<input type="file" id="wd-import" accept=".json,application/json" hidden></label></div></div>'
+                          '<p class="pt-lead">A world is where stories happen: the Wizarding World, Amber. An era is one time in it, '
+                          'with its own cast. Campaigns are played in an era and never change it.</p>'
+                          '<div id="wd-list"></div></div>')
         self.listeners.on(root, "click", self._on_click)
         self.listeners.on(root, "change", self._on_change)
         spawn(self.load(), "worlds")
@@ -121,34 +117,61 @@ class WorldsView:
                 self.editor = WorldEditor(self, w)
 
     def render(self) -> None:
-        groups = by_setting(self.data.get("worlds") or [])
-        html = []
-        for setting, worlds in groups:
-            rows = "".join(self._row(w) for w in worlds)
-            if setting is not None:
-                html.append(f'<section class="pt-camp-group">{self._row(setting, len(worlds))}'
-                            f'<div class="pt-eras">{rows}<button class="pt-btn small" data-era="{esc(setting["id"])}">'
-                            '<i class="mdi mdi-plus"></i>New era in this World</button></div></section>')
-            else:
-                html.append(('<div class="pt-section-h"><h2>Not in a World</h2></div>' if len(groups) > 1 else "")
-                            + rows)
-        self.root.querySelector("#wd-list").innerHTML = "".join(html) or (
-            '<div class="pt-empty"><div class="pt-empty-ico"><i class="mdi mdi-earth"></i></div>No worlds yet.</div>')
+        self.root.querySelector("#wd-list").innerHTML = "".join(self._world(w) for w in tree(self.data)) or (
+            '<div class="pt-empty"><div class="pt-empty-ico"><i class="mdi mdi-earth"></i></div>No worlds yet. Build one, '
+            'or <a href="#/play">play the one that comes with Whimsy</a>.</div>')
 
-    def _row(self, w: dict, eras: int = -1) -> str:
-        """An era's row; a World's says how many eras it has."""
-        hidden = sum(1 for e in w["lore"] if e.get("visibility") != "public")
-        setting = eras >= 0
-        tag = ' <span class="pt-tag">world</span>' if setting else ""
-        about = " · ".join(x for x in (dates(w), w.get("description") or "") if x)
-        first = f'{eras} era{"" if eras == 1 else "s"}' if setting else f'{len(w["cast"])} cast'
-        return (f'<a class="pt-crow" href="#" data-edit="{esc(w["id"])}">'
-                '<span class="pt-ava pt-ava-ico" style="width:44px;height:44px">'
-                f'<i class="mdi mdi-{"layers-triple-outline" if setting else "earth"}"></i></span>'
-                f'<span class="pt-crow-txt"><span class="pt-crow-name">{esc(w["name"])}{tag}</span>'
-                f'<span class="pt-crow-sub">{esc(about)}</span></span>'
-                f'<span class="pt-crow-meta">{first}<br>{len(w["lore"])} notes'
-                f'{f", {hidden} hidden" if hidden else ""}</span></a>')
+    def _world(self, w: dict) -> str:
+        """A World and its eras. One that is only an era has no World to edit yet (D-13)."""
+        alone = not w["id"]
+        more = ("" if alone and not self.data.get("eras") else
+                f'<button class="pt-btn" data-{"second" if alone else "era"}="{esc(w["eras"][0]["id"] if alone else w["id"])}">'
+                '<i class="mdi mdi-plus"></i>Add an era</button>')
+        edit = "" if alone else f'<button class="pt-btn" data-edit="{esc(w["id"])}">Edit world</button>'
+        eras = "".join(self._era(e) for e in w["eras"]) or (
+            '<p class="pt-play-more">No era yet. A story is played in one: add the first.</p>')
+        return (f'<section class="pt-world"><div class="pt-world-h"><div><p class="pt-kicker">World</p><h2>{esc(w["name"])}</h2>'
+                + (f'<p>{esc(w["about"])}</p>' if w["about"] else "") + f'</div>{edit}{more}</div>'
+                f'<div class="pt-world-eras">{eras}</div></section>')
+
+    def _era(self, e: dict) -> str:
+        eid = esc(e["id"])
+        rows = "".join(f'<li><span>{esc(c["name"])}</span><a class="pt-btn small{" primary" if c["go"] == "Continue" else ""}" '
+                       f'href="{esc(c["href"])}" aria-label="{c["go"]}: {esc(c["name"])}">{c["go"]}</a></li>' for c in e["campaigns"])
+        return (f'<article class="pt-era"><div class="pt-era-h"><div><p class="pt-kicker">Era</p><h3>{esc(e["name"])}</h3>'
+                + (f'<p class="pt-era-about">{esc(e["about"])}</p>' if e["about"] else "")
+                + f'</div><button class="pt-btn small" data-edit="{eid}" aria-label="Edit {esc(e["name"])}">Edit</button></div>'
+                f'<div><p class="pt-kicker">Cast</p><p>{esc(", ".join(e["cast"])) or "<span class=pt-dim>Nobody yet.</span>"}</p></div>'
+                '<div><p class="pt-kicker">Campaigns</p>'
+                + (f'<ul>{rows}</ul>' if rows else '<p class="pt-dim">None yet.</p>') + '</div>'
+                f'<div class="pt-era-btns"><button class="pt-btn small" data-camp-in="{eid}">New campaign in this era</button>'
+                f'<button class="pt-btn small" data-someone="{eid}">Add someone</button></div></article>')
+
+    def _choose(self, title: str, options: list) -> None:
+        """A small dialog with one button per way: `[(label, what it does, handler)]`."""
+        modal = Modal(f'<div class="pt-form pt-pad"><h2>{esc(title)}</h2><div class="pt-chatlist">' + "".join(
+            f'<button class="pt-crow" data-way="{i}"><span class="pt-crow-txt"><span class="pt-crow-name">{esc(label)}</span>'
+            f'<span class="pt-crow-sub">{esc(text)}</span></span></button>' for i, (label, text, _) in enumerate(options))
+            + '</div><div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button></div></div>')
+
+        def pick(ev) -> None:
+            way = closest(ev, "[data-way]")
+            if way:
+                modal.close()
+                options[int(attr(way, "data-way"))][2]()
+        modal.listeners.on(modal.panel, "click", pick)
+
+    def _get(self, wid: str) -> dict:
+        return next((x for x in self.data.get("worlds") or [] if x["id"] == wid), {})
+
+    def _edit(self, wid: str) -> None:
+        w = self._get(wid)
+        if w:
+            self.editor = WorldEditor(self, w)
+
+    def _with_ai(self, kind: str, wid: str) -> None:
+        from ui.creator import start_ai
+        spawn(start_ai(self.app, kind, wid), "start with AI")
 
     def _on_change(self, ev) -> None:
         inp = ev.target
@@ -177,6 +200,20 @@ class WorldsView:
             ev.preventDefault()
             self.editor = WorldEditor(self, {})
             return
+        for name, act in (("second", lambda i: SecondEra(self, self._get(i))),
+                          ("camp-in", lambda i: self._choose("New campaign in " + self._get(i).get("name", ""), [
+                              ("With AI", "It asks how the story begins, one question at a time, then starts it.",
+                               lambda: self._with_ai("campaign", i)),
+                              ("Write it yourself", "Fill in where it starts, who is there and what is happening.",
+                               lambda: self.app.go(f"presets/new/{i}"))])),
+                          ("someone", lambda i: self._choose("Add someone to " + self._get(i).get("name", ""), [
+                              ("Someone new, with AI", "It knows this era, asks about them, and adds them to its cast.",
+                               lambda: self._with_ai("character", i)),
+                              ("Someone from your cast", "Tick who belongs to this era.", lambda: self._edit(i))]))):
+            hit = closest(ev, f"[data-{name}]")
+            if hit:
+                act(attr(hit, f"data-{name}"))
+                return
         era = closest(ev, "[data-era]")
         if era:
             ev.preventDefault()
@@ -189,9 +226,47 @@ class WorldsView:
         e = closest(ev, "[data-edit]")
         if e:
             ev.preventDefault()
-            w = next((x for x in self.data["worlds"] if x["id"] == attr(e, "data-edit")), None)
-            if w:
-                self.editor = WorldEditor(self, w)
+            self._edit(attr(e, "data-edit"))
+
+
+class SecondEra:
+    """A second era for a world that was only an era: what to call the World, the era there is, and the new one (D-13)."""
+
+    def __init__(self, view: WorldsView, w: dict) -> None:
+        self.view, self.w, self.busy = view, w, False
+        name = esc(w.get("name") or "")
+        self.modal = Modal(
+            f'<div class="pt-form pt-pad"><h2>Add an era to {name}</h2>'
+            f'<p class="pt-dim">{name} has one time in it so far. With a second, each needs a name. Its cast, campaigns and '
+            'lore stay with the first.</p>'
+            f'<label>World<input type="text" id="se-world" maxlength="120" value="{name}"></label>'
+            f'<label>The era it has now<input type="text" id="se-first" maxlength="120" placeholder="Where the books start"></label>'
+            '<label>The new era<input type="text" id="se-second" maxlength="120" placeholder="After the Patternfall War"></label>'
+            '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
+            '<button class="pt-btn primary" data-save="1">Add the era</button></div></div>')
+        self.modal.listeners.on(self.modal.panel, "click", self._on_click)
+        self.modal.panel.querySelector("#se-first").focus()
+
+    def _on_click(self, ev) -> None:
+        if closest(ev, "[data-save]") and not self.busy:
+            self.busy = True
+            spawn(self._save(), "add the era")
+
+    async def _save(self) -> None:
+        box = {k: self.modal.panel.querySelector(f"#se-{k}") for k in ("world", "first", "second")}
+        try:
+            r = await Campaigns().add_second_era(self.w["id"], *(str(b.value) for b in box.values()))
+        finally:
+            self.busy = False
+        if failed(r, "add the era"):
+            if r.get("field"):
+                box[r["field"]].focus()
+            if not r.get("moved"):
+                return
+        self.modal.close()
+        if r.get("ok"):
+            toast(f"{r['world']['name']} added.", "success")
+        await self.view.load()
 
 
 class WorldEditor:
@@ -206,7 +281,7 @@ class WorldEditor:
                         f'{" checked" if c["id"] in cast else ""}>{esc(c["name"])}</label>' for c in chars)
         self.modal = Modal(
             '<div class="pt-form pt-pad">'
-            f'<h2>{"New era" if new else "Edit " + esc(w.get("name"))}</h2>'
+            f'<h2>{"Edit " + esc(w.get("name")) if not new else "New era" if w.get("builds_on") else "New world"}</h2>'
             f'<label>Name<input type="text" id="we-name" value="{esc(w.get("name") or "")}" maxlength="120"></label>'
             f'<label>Description<textarea id="we-desc" rows="2">{esc(w.get("description") or "")}</textarea></label>'
             f'<label>How the world works<textarea id="we-rules" rows="4" placeholder="Magic is inherited…">{esc(w.get("rules") or "")}</textarea></label>'
@@ -386,7 +461,7 @@ class WorldEditor:
             await message.alert(f"{self.w.get('name')} still has {len(eras)} era{'' if len(eras) == 1 else 's'}: {names}. "
                                 "Delete them, or put them in another World, then delete this one.", title="Delete World")
             return
-        left = list(self.w.get("scenarios") or [])
+        left = [c["name"] for c in self.w.get("campaigns") or []]
         if left:
             # narrative_engine keeps a world while it has scenarios (WHIMSY_SERVICES_PLAN.md D-10).
             names = ", ".join(left[:5]) + (f" and {len(left) - 5} more" if len(left) > 5 else "")

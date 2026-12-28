@@ -134,7 +134,7 @@ def test_a_world_with_scenarios_is_kept_and_the_page_is_told_which(narrative_eng
     assert narrative_engine.store("worlds", cur.project)[wid]["lore"][0]["extensions"]["min_stage"] == "Friend"
     sc = run(ppl.save_preset("", {"name": "Arrival", "world_id": wid}))
     listed = run(camps.worlds())["worlds"]
-    assert listed[0]["scenarios"] == ["Arrival"] and listed[0]["lore"][0]["min_stage"] == "Friend"
+    assert [c["name"] for c in listed[0]["campaigns"]] == ["Arrival"] and listed[0]["lore"][0]["min_stage"] == "Friend"
     refused = run(camps.delete_world(wid))
     assert refused["ok"] is False and "delete them first" in refused["error"]
     assert run(ppl.delete_preset(sc["id"]))["ok"]
