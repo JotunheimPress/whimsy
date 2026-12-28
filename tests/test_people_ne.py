@@ -224,3 +224,42 @@ def test_every_page_is_read_and_world_lore_ids_stay_unique(narrative_engine, cur
         {"id": "same", "content": "One."}, {"id": "same", "content": "Two."}, {"content": "Three."}]}))
     ids = [e["id"] for e in r["world"]["lore"]]
     assert len(set(ids)) == 3 and ids[0] == "same" and all(ids)    # knowledge records point at them (D5)
+
+
+# --- a campaign's own rules, and what it leaves out (WORLD_ERAS_PLAN.md S-3) ------------------------------------
+def test_a_campaigns_own_fields_survive_a_save_and_a_reload(narrative_engine, cur):  # noqa: F811
+    camps, ppl = Campaigns(_user=cur.claims), People(_user=cur.claims)
+    for cid in ("mara", "tom"):
+        narrative_engine.put_card(cur.project, CharacterCard(id=cid, name=cid.title()))
+    s = run(camps.save_world("", {"name": "The Coast", "kind": "setting", "lore": [{"id": "sea", "name": "The sea", "content": "x"}]}))
+    wid = run(camps.save_world("", {"name": "Harbor", "builds_on": s["world"]["id"], "cast": ["mara", "tom"], "starts": "1912-04-10",
+                                    "lore": [{"id": "pier", "name": "", "content": "An old pier"}]}))["world"]["id"]
+    narrative_engine.store("worlds", cur.project)[wid]["timeline"] = [{"id": "bell", "name": "The bell", "on": "1912-04-12"}]
+    r = run(ppl.presets())
+    assert r["eras"] is True and [w["name"] for w in r["worlds"]] == ["Harbor"]
+    w = r["worlds"][0]
+    assert w["lore"] == [{"id": "sea", "name": "The sea"}, {"id": "pier", "name": "An old pier"}]
+    assert w["events"] == [{"id": "bell", "name": "The bell", "on": "1912-04-12"}] and w["cast"] == ["mara", "tom"]
+
+    own = {"starts_on": "1912-04-11", "rules": "Nobody lies.", "narrator_guidance": "Quiet."}
+    pid = run(ppl.save_preset("", {"name": "Docks", "world_id": wid, "members": ["mara"], **own,
+                                   "leaves_out": ["tom", "sea", "bell", "mara", "sea"]}))["id"]
+    got = run(ppl.presets())["presets"][0]
+    assert {k: got[k] for k in own} == own and got["leaves_out"] == ["tom", "sea", "bell"]      # Mara is in it
+    assert run(ppl.save_preset(pid, {"name": "Docks at night"}))["ok"]                          # not sent: kept
+    assert run(ppl.presets())["presets"][0]["rules"] == "Nobody lies."
+    assert run(ppl.save_preset(pid, {"starts_on": "spring"}))["field"] == "starts_on"
+
+
+def test_an_old_campaign_opens_and_saves_unchanged(narrative_engine, cur):  # noqa: F811
+    ppl = People(_user=cur.claims)
+    pid = run(ppl.save_preset("", {"name": "Docks"}))["id"]
+    store = narrative_engine.store("scenarios", cur.project)
+    new = ("starts_on", "timeline", "rules", "narrator_guidance", "leaves_out")
+    before = store[pid] = {k: v for k, v in store[pid].items() if k not in new}
+    p = run(ppl.presets())["presets"][0]
+    assert run(ppl.save_preset(pid, {k: p[k] for k in ("name", "rules", "leaves_out", "starts_on")}))["ok"]
+    after = {k: v for k, v in store[pid].items() if k != "updated_at"}
+    assert {k: after.pop(k) for k in new} == {"starts_on": "", "timeline": [], "rules": "", "narrator_guidance": "",
+                                               "leaves_out": []}
+    assert after == {k: v for k, v in before.items() if k != "updated_at"}

@@ -35,9 +35,10 @@ PLAYER_FIELDS = ("name", "title", "pronouns", "description", "background", "appe
                  "origin", "family", "personality", "abilities", "limitations", "secrets", "control", "guard",
                  "image", "extra")
 WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", "cast", "relationship_mode",
-                "kind", "builds_on", "starts", "ends", "extra", "created_at", "updated_at")
+                "kind", "builds_on", "starts", "ends", "timeline", "extra", "created_at", "updated_at")
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",
-                   "members", "people", "opening", "initial_state", "story", "created_at", "updated_at")
+                   "members", "people", "opening", "initial_state", "story", "starts_on", "timeline",
+                   "rules", "narrator_guidance", "leaves_out", "created_at", "updated_at")
 TARGET_OUT = {"her": "core", "me": "player"}
 TARGET_IN = {v: k for k, v in TARGET_OUT.items()}
 _STORED = ("id", "project_id", "created_at", "updated_at")
@@ -155,6 +156,14 @@ async def save_persona(cur, p: Persona, base: Optional[Dict[str, Any]] = None, n
     return player_to_persona(d, in_use)
 
 
+def iso_day(v) -> str:
+    """An ISO day, or "" for nothing; anything else is a ValueError."""
+    from datetime import date
+
+    text = str(v or "").strip()
+    return date.fromisoformat(text).isoformat() if text else ""
+
+
 # --- worlds -------------------------------------------------------------------------------------------------
 def world_to_ne(w: World, base: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     d = w.model_dump()
@@ -190,7 +199,11 @@ async def world_whole(cur, world_id: str) -> Optional[World]:
     """A world as its stories have it: its setting's description, rules, narration and lore in it too, its own
     entry standing in for the setting's by id or name (narrative_engine's layers.compose). Only for reading."""
     w = await world(cur, world_id)
-    s = await world(cur, w.builds_on) if w is not None and w.builds_on else None
+    return whole(w, await world(cur, w.builds_on) if w.builds_on else None) if w is not None else None
+
+
+def whole(w: World, s: Optional[World]) -> World:
+    """`w` with its setting `s` in it (`world_whole`)."""
     if s is None or s.kind != "setting":
         return w
 

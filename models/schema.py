@@ -85,6 +85,11 @@ class RelationshipPreset(BaseModel):
     # campaign starts. All optional: a plain scenario chat ignores them.
     world_id: str = ""                   # World.id
     start_date: str = ""                 # in-world date, free text ("1995-10-14", "late autumn")
+    starts_on: str = ""                  # its day, ISO, in a world with dates; "" is the day the world starts
+    timeline: List[Dict[str, Any]] = []  # this story's own events, beside the world's
+    rules: str = ""                      # this story's own, after the world's
+    narrator_guidance: str = ""
+    leaves_out: List[str] = []           # ids of the world's cast, lore and events this story does without
     start_location: str = ""
     cast: List[str] = []                 # card ids of the NPCs present at the start
     # Card ids of everyone in this storyline (#90): the cast at the start and anyone else
@@ -329,6 +334,7 @@ class World(BaseModel):
     builds_on: str = ""                  # the setting this world is one era of (its id)
     starts: str = ""                     # its first and last day, ISO, or ""
     ends: str = ""
+    timeline: List[Dict[str, Any]] = []  # an era's events, as narrative_engine's TimelineEvent
     name: str = "New world"
     description: str = ""
     rules: str = ""                      # how the world works (magic, limits, tone)

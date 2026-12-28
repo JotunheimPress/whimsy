@@ -516,11 +516,30 @@ class PresetEditor:
         self.modal.listeners.on(panel, "click", self._on_click)
         self.modal.listeners.on(panel, "input", self._on_input)
         self.modal.listeners.on(panel, "change", self._on_member)
+        if panel.querySelector("#pr-world"):
+            self._show_leave(set(self.p.get("leaves_out") or []))
 
     def _on_member(self, ev) -> None:
-        """At the start implies in the storyline; leaving the storyline leaves the start."""
+        """At the start implies in the storyline; leaving the storyline leaves the start. Who is in the story isn't
+        left out of it, either way round."""
         t = ev.target
         panel = self.modal.panel
+        if attr(t, "id") == "pr-world":
+            self._show_leave(set())
+            return
+        if attr(t, "data-leave"):
+            for flag in ("data-pmember", "data-pcast") if t.checked else ():
+                box = panel.querySelector(f'[{flag}="{attr(t, "data-leave")}"]')
+                if box:
+                    box.checked = False
+            self._count_leave()
+            return
+        who = attr(t, "data-pcast") or attr(t, "data-pmember")
+        if who and t.checked:
+            box = panel.querySelector(f'[data-leave="{who}"]')
+            if box:
+                box.checked = False
+                self._count_leave()
         if attr(t, "data-pcast") and t.checked:
             box = panel.querySelector(f'[data-pmember="{attr(t, "data-pcast")}"]')
             if box:
@@ -554,12 +573,57 @@ class PresetEditor:
                 f'<label>World<select id="pr-world">{wsel}</select></label>'
                 '<div class="pt-row2">'
                 f'<label>Starts at<input type="text" id="pr-start-loc" maxlength="120" value="{esc(self.p.get("start_location") or "")}" placeholder="Caer Wenallt"></label>'
-                f'<label>When<input type="text" id="pr-start-date" maxlength="80" value="{esc(self.p.get("start_date") or "")}" placeholder="1995-10-14"></label>'
+                f'<label>{"When, in words" if view.data.get("eras") else "When"}<input type="text" id="pr-start-date" maxlength="80" value="{esc(self.p.get("start_date") or "")}" placeholder="1995-10-14"></label>'
                 '</div>'
                 '<p class="pt-dim pt-open-tip"><b>Cast.</b> Who is part of this storyline (they join the '
                 'world\'s cast too), and who is in the opening scene: a playthrough started from this '
                 'campaign begins with them there.</p>'
-                f'<div class="pt-member-list">{boxes}</div>' + self._story_html(view) + '</details>')
+                f'<div class="pt-member-list">{boxes}</div>' + self._own_html(view) + self._story_html(view)
+                + '</details>')
+
+    def _own_html(self, view) -> str:
+        """What this story says beside its world, and what it does without (WORLD_ERAS_PLAN.md S-3)."""
+        if not view.data.get("eras"):
+            return ""
+        return ('<label>Starts on<input type="text" id="pr-starts-on" maxlength="10" '
+                f'value="{esc(self.p.get("starts_on") or "")}" placeholder="1912-04-14"></label>'
+                '<p class="pt-dim pt-open-tip" id="pr-starts-tip"></p>'
+                '<label>This story\'s rules<textarea id="pr-rules" rows="3" placeholder="True in this story, on top of '
+                f'how its world works.">{esc(self.p.get("rules") or "")}</textarea></label>'
+                '<label>How to narrate it<textarea id="pr-guide" rows="2" placeholder="Slow and quiet; let silences sit.">'
+                f'{esc(self.p.get("narrator_guidance") or "")}</textarea></label>'
+                '<details class="pt-access" id="pr-leave"><summary></summary><div id="pr-leave-list"></div></details>')
+
+    def _picked_world(self) -> dict:
+        wid = str(self.modal.panel.querySelector("#pr-world").value)
+        return next((w for w in self.view.data.get("worlds") or [] if w["id"] == wid), {})
+
+    def _show_leave(self, ticked) -> None:
+        """What the chosen world has that this story can do without, with `ticked` left out."""
+        panel = self.modal.panel
+        if not panel.querySelector("#pr-leave"):
+            return
+        w = self._picked_world()
+        names = {c["id"]: c["name"] for c in self.view.data.get("characters") or []}
+        groups = [("Cast", [(c, names[c]) for c in w.get("cast") or [] if c in names]),
+                  ("Lore", [(e["id"], e["name"]) for e in w.get("lore") or []]),
+                  ("Events", [(e["id"], f'{e["name"]} ({e["on"]})') for e in w.get("events") or []])]
+        panel.querySelector("#pr-leave-list").innerHTML = "".join(
+            f'<p class="pt-dim">{title}</p><div class="pt-checks">' + "".join(
+                f'<label class="pt-check plain"><input type="checkbox" data-leave="{esc(i)}"{" checked" if i in ticked else ""}>'
+                f'{esc(name)}</label>' for i, name in items) + '</div>'
+            for title, items in groups if items) or '<p class="pt-dim">This world has nothing to leave out yet.</p>'
+        panel.querySelector("#pr-starts-tip").textContent = (
+            f"A day in {w['name']}, which starts on {w['starts']}. Empty: that day." if w.get("starts") else
+            "For a world with dates: the day the story starts. This one has none.")
+        self._count_leave()
+
+    def _left_out(self) -> list:
+        return [attr(b, "data-leave") for b in self.modal.panel.querySelectorAll("[data-leave]") if b.checked]
+
+    def _count_leave(self) -> None:
+        self.modal.panel.querySelector("#pr-leave summary").textContent = (
+            f"Leave out of this story ({len(self._left_out())})")
 
     def _story_html(self, view) -> str:
         """What the story is about, for the storyteller (STORY_CIRCLE_PLAN.md S-1)."""
@@ -661,6 +725,11 @@ class PresetEditor:
                            "cast": [attr(b, "data-pcast") for b in panel.querySelectorAll("[data-pcast]") if b.checked],
                            "members": [attr(b, "data-pmember") for b in panel.querySelectorAll("[data-pmember]")
                                        if b.checked]})
+        if panel.querySelector("#pr-leave"):
+            fields.update({"starts_on": str(panel.querySelector("#pr-starts-on").value).strip(),
+                           "rules": str(panel.querySelector("#pr-rules").value).strip(),
+                           "narrator_guidance": str(panel.querySelector("#pr-guide").value).strip(),
+                           "leaves_out": self._left_out()})
         if panel.querySelector("#pr-st-need"):
             fields.update({"story": {k: str(panel.querySelector(f"#pr-st-{k}").value).strip()
                                      for k in ("question", "want", "need")}})

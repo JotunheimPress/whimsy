@@ -454,7 +454,7 @@ class Campaigns:
     async def save_world(self, world_id: str, fields: dict) -> dict:
         """Create (no id) or update a world from the editor's fields. Fields the editor
         doesn't show (extra, seed id) survive from the stored copy."""
-        from datetime import date, datetime
+        from datetime import datetime
 
         from models.schema import World
         from pydantic import ValidationError
@@ -478,7 +478,7 @@ class Campaigns:
                 return {"ok": False, "error": "a world needs a name", "field": "name"}
             for key in ("starts", "ends"):
                 try:
-                    data[key] = date.fromisoformat(str(data[key] or "").strip()).isoformat() if data[key] else ""
+                    data[key] = catalog.iso_day(data[key])
                 except ValueError:
                     return {"ok": False, "field": key, "error": f"the day it {key} should be like 1912-04-14"}
             try:

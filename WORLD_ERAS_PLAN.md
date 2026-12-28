@@ -52,7 +52,7 @@ None.
 - Ticket: #9
 - Done 2026-12-28: whole suite → 520 passed, 1 skipped, the route list among them; in a browser a setting, a world in it, "Replace here", both refusals and the delete warning worked, on a phone's width too, with no console errors.
 
-### [ ] S-3: a campaign has its own rules and says what it changes
+### [x] S-3: a campaign has its own rules and says what it changes
 - Files: `appcode/ui/people.py`, `appcode/bff/people.py`, `services/catalog.py`, `models/schema.py`,
   `tests/test_people_ne.py`.
 - Values: "This story's rules", "How to narrate it", "Starts on", its lore, and "Leave out of this story" as ticks on
@@ -60,6 +60,7 @@ None.
 - Check: each field survives a save and a reload; an old campaign opens and saves unchanged.
 - Needs: S-2, narrative_engine S-2 and S-3
 - Ticket: #10
+- Done 2026-12-28: `tests/test_people_ne.py` → 16 passed; whole suite → 522 passed, 1 skipped; in a browser each field came back after a save and a reload.
 
 ### [ ] S-4: timelines are edited and followed
 - Files: `appcode/ui/timeline.py` (new), `appcode/ui/worlds.py`, `appcode/ui/people.py`, `appcode/ui/campaign.py`,
@@ -111,3 +112,5 @@ None.
 - **D-9: "Replace here" copies the setting's entry with its id,** so who knows it still counts. A setting's own cast, if a
   world with one is made a setting, is kept but not shown: people belong to an era. (S-2)
 - **D-10: Create's AI reads a world with its setting in it** (`catalog.world_whole`), so a story it writes fits both. (S-2)
+- **D-11: Someone in the story can't also be left out of it:** ticking one unticks the other, and the save drops them from
+  the list. (S-3)
