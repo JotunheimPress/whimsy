@@ -124,14 +124,15 @@ class NpcMaker:
         return {**more, **({"Authorization": f"Bearer {got}"} if got else {})}
 
     async def _call(self, method: str, tail: str, *, json_body: Any = None, timeout: Optional[float] = None,
-                    raw: bool = False, content: Optional[bytes] = None, root: bool = False) -> Any:
+                    raw: bool = False, content: Optional[bytes] = None, root: bool = False,
+                    content_type: str = "application/json") -> Any:
         """`root`: `tail` is under /api/v1 itself, not the project (the presets, the style editor's pickers)."""
         kw: Dict[str, Any] = {"headers": await self._headers()}
         if json_body is not None:
             kw["json"] = json_body
         if content is not None:
             kw["content"] = content
-            kw["headers"]["Content-Type"] = "application/json"
+            kw["headers"]["Content-Type"] = content_type
         try:
             async with _client(timeout=timeout) as c:
                 r = await c.request(method, "/api/v1" + tail if root else self.path(tail), **kw)
@@ -282,6 +283,11 @@ class NpcMaker:
         """A hub's style as one of the project's own: {styles: [{added_as, …}], notes}. Never made the default."""
         pick = {"id": hub_id, "version": version, "source": source, "name_taken": "beside" if again else "keep"}
         return await self._call("POST", "/hub/add", json_body={"styles": [pick], "characters": []}, timeout=SLOW_TIMEOUT)
+
+    async def publish_hub_item(self, data: bytes) -> Dict[str, Any]:
+        """An item's file into the hub on npc_maker's machine: the item as it is listed. Admins only (403)."""
+        return await self._call("POST", "/hub/items", root=True, content=data, content_type="application/zip",
+                                timeout=SLOW_TIMEOUT)
 
     async def style_job(self, description: str, look_for: str = "", name: str = "",
                         sources: Optional[List[Dict[str, Any]]] = None,

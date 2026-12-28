@@ -12,7 +12,10 @@ from pytincture.dataclass import backend_for_frontend
 
 SIGNED_OUT = {"ok": False, "error": "not signed in", "signed_out": True}
 OLD_ENGINE = "The story engine needs updating before it can read a hub."
-OLD_MAKER = "npc_maker needs updating before it can share portrait styles."
+OLD_MAKER = "npc_maker needs updating before it can use the hub."
+
+ONLY_ADMINS = "Only an admin shares to the hub."
+ASKED = (("by", "who it is by"), ("basis", "what it is"), ("licence", "its licence"), ("rating", "who it is for"))
 
 
 def _failed(exc) -> dict:
@@ -64,6 +67,15 @@ def _find(items: list, kind: str, hub_id: str, source: str = "") -> dict | None:
     """The listed item, from `source` if it is there."""
     found = [i for i in items if i["kind"] == kind and i["id"] == hub_id]
     return next((i for i in found if i["source"] == source), found[0] if found else None)
+
+
+def _read_mark(preview: dict) -> str:
+    """A mark of the texts a preview showed. Not of the ids: one not minted yet is another each time."""
+    import hashlib
+    import json
+
+    texts = [[t["where"], t["text"]] for t in preview["texts"] if not t.get("id")]
+    return hashlib.sha256(json.dumps([texts, bool(preview["picture"])]).encode()).hexdigest()
 
 
 @backend_for_frontend
@@ -225,3 +237,88 @@ class HubPage:
         except Exception as exc:  # noqa: BLE001
             return _failed(exc)
         return {"ok": True, "added": got["styles"][0], "notes": got.get("notes") or []}
+
+    # --- sharing (admins; S-8) ------------------------------------------------------------------------------------
+    async def _admin(self):
+        """(narrative_engine, None) for an admin, else (None, why not). npc_maker checks again before it writes; asked
+        first here because making the file uses up a version."""
+        ne = await self._ne()
+        if ne is None:
+            return None, SIGNED_OUT
+        if self._cur.user.role != "admin":
+            return None, {"ok": False, "error": ONLY_ADMINS}
+        return ne, None
+
+    @staticmethod
+    async def _make(ne, kind: str, item_id: str, said: dict, preview: bool):
+        said = said if isinstance(said, dict) else {}
+        body = {k: str(said.get(k) or "").strip() for k in ("by", "about", "basis", "licence", "rating", "notes")}
+        if said.get("style"):
+            body["suggests"] = [{"kind": "style", "id": str(said["style"]), "name": str(said.get("style_name") or "")}]
+        make = ne.template_hub_item if kind == "character" else ne.world_hub_item
+        return await make(item_id, body, True if preview else None)
+
+    async def _named(self, ne, said: dict) -> dict:
+        """What was said, with the suggested style's name from the hub."""
+        if not isinstance(said, dict) or not said.get("style"):
+            return said
+        x = _find((await ne.list_hub_items("style")).get("items") or [], "style", str(said["style"]))
+        return {**said, "style_name": x["name"] if x else ""}
+
+    async def share_start(self, kind: str, item_id: str) -> dict:
+        """What the form starts with: the item's name, what was said of its last version (`last`), the hub's styles."""
+        ne, no = None, None
+        try:
+            ne, no = await self._admin()
+            if no:
+                return no
+            got = await (ne.get_template(item_id) if kind == "character" else ne.get_world(item_id))
+            items = (await ne.list_hub_items()).get("items") or []
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        what = "character" if kind == "character" else "setting" if got.get("kind") == "setting" else "era"
+        h = (got.get("extra") or {}).get("hub")
+        pub = h.get("published") if isinstance(h, dict) and isinstance(h.get("published"), dict) else {}
+        last = _find(items, what, pub["id"]) if pub.get("id") and pub.get("of") == got["id"] else None
+        return {"ok": True, "name": got.get("name") or "", "kind": what,
+                "last": {k: last.get(k) for k in ("version", "by", "about", "basis", "licence", "rating")} if last else None,
+                "suggested": [s["id"] for s in (last or {}).get("suggests") or [] if s["kind"] == "style"],
+                "styles": [{"id": i["id"], "name": i["name"]} for i in items if i["kind"] == "style"]}
+
+    async def share_preview(self, kind: str, item_id: str, said: dict) -> dict:
+        """Every text that would go out, what stays, and what it names that isn't in the hub (`missing`). Saves
+        nothing. `read` marks exactly this, for `share`."""
+        try:
+            ne, no = await self._admin()
+            if no:
+                return no
+            if blank := [label for k, label in ASKED if not str((said or {}).get(k) or "").strip()]:
+                return {"ok": False, "error": f"Say {', '.join(blank)} first."}
+            got = await self._make(ne, kind, item_id, await self._named(ne, said), True)
+            items = (await ne.list_hub_items()).get("items") or []
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        m = got["manifest"]
+        named = [("character", p) for p in m.get("characters") or []] + [(s["kind"], s) for s in m.get("suggests") or []]
+        return {"ok": True, "texts": got["texts"], "left_out": got["left_out"], "picture": bool(got["picture"]),
+                "missing": [p.get("name") or p["id"] for k, p in named if _find(items, k, p["id"]) is None],
+                "read": _read_mark(got)}
+
+    async def share(self, kind: str, item_id: str, said: dict, read: str) -> dict:
+        """The item's next version, into the hub: only what was read (`changed` when it isn't that any more)."""
+        from services import npc_client
+
+        try:
+            ne, no = await self._admin()
+            if no:
+                return no
+            said = await self._named(ne, said)
+            if _read_mark(await self._make(ne, kind, item_id, said, True)) != read:
+                return {"ok": False, "changed": True, "error": "It changed since you looked: here it is again."}
+            data = await self._make(ne, kind, item_id, said, False)
+            return {"ok": True, "item": await npc_client.for_player(self._cur).publish_hub_item(data)}
+        except npc_client.NpcRefused as exc:
+            return {"ok": False, "error": ONLY_ADMINS if exc.status == 403 else OLD_MAKER if exc.status == 404
+                    else _failed(exc)["error"]}
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)

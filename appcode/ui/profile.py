@@ -19,6 +19,7 @@ from wapyt import ContextMenu, ContextMenuConfig, MenuItem, message
 from bff.library import Library
 from ui.common import (Modal, ago, character_deleted, attr, avatar_html, closest, esc, failed, full_size, picture_name,
                        portrait_url, spawn, toast)
+from ui.hub_share import ShareDialog, share_button
 
 AXES = [("affection", "Affection"), ("trust", "Trust"), ("attraction", "Attraction"), ("tension", "Tension")]
 
@@ -106,6 +107,7 @@ class ProfileModal:
         actions += [
             f'<a class="pt-btn" href="#/create/{esc(c["id"])}"><i class="mdi mdi-pencil-outline"></i>Edit</a>',
             '<button class="pt-btn" data-act="export"><i class="mdi mdi-export-variant"></i>Export</button>',
+            share_button(self.app),
         ]
         actions += [
             '<button class="pt-btn danger" data-act="delete"><i class="mdi mdi-delete-outline"></i>Delete</button>',
@@ -215,6 +217,8 @@ class ProfileModal:
             ScenarioDialog(self.app, self.data, self.greeting)
         elif which == "export":
             self._export_menu(act)
+        elif which == "share":
+            spawn(ShareDialog(self.app, "character", self.card_id).open(), "share to the hub")
         elif which == "start-rel" and self.data.get("persona"):
             from ui.memory import StartModal
 
