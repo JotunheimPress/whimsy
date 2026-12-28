@@ -40,6 +40,7 @@ PREFIX = "/api/v1/projects"
 TIMEOUT = 5.0                      # a call, and a stream until its answer starts; none after that
 MODEL_TIMEOUT = 300.0              # a call that runs the model before it answers (MODEL_OPS)
 FILE_TIMEOUT = 120.0               # a whole file in or out (FILE_OPS)
+HUB_TIMEOUT = 25.0                 # looking in or adding from a content hub (HUB_OPS)
 STREAMS = ("text", "retry", "update", "done", "error")
 DOWN = "The story engine isn't answering. Try again in a moment."
 CUT = "The story engine stopped partway. Try again."
@@ -222,8 +223,13 @@ FILE_OPS = frozenset({"import_seed_pack", "import_adventure", "export_adventure"
                       "delete_adventure_import", "move_templates_to_npc_maker",
                       "import_world_info", "export_world_info", "import_whimsy_cast", "import_players", "export_campaign"})
 
+# The content hub's read files, maybe from an address: more than TIMEOUT, under pytincture's 30 s for a BFF call.
+HUB_OPS = frozenset({"list_hub_items", "hub_item", "hub_add", "list_hub_updates", "hub_update"})
+
+
 def _timeout(op: str) -> Optional[float]:
-    return MODEL_TIMEOUT if op in MODEL_OPS else FILE_TIMEOUT if op in FILE_OPS else None
+    return (MODEL_TIMEOUT if op in MODEL_OPS else FILE_TIMEOUT if op in FILE_OPS
+            else HUB_TIMEOUT if op in HUB_OPS else None)
 
 
 # operationId → (method, path under the project). Kept in step with narrative_engine's openapi/v1.json.
@@ -321,6 +327,12 @@ ROUTES: Dict[str, Tuple[str, str]] = {
     "import_adventure": ("POST", "/imports/adventure"),
     "import_project": ("POST", "/imports/project"),
     "export_project": ("GET", "/export"),
+    # content hubs (jp-parent docs/spec-content-hub.md)
+    "list_hub_items": ("GET", "/hub/items"),
+    "hub_item": ("GET", "/hub/items/{kind}/{hub_id}"),
+    "hub_add": ("POST", "/hub/add"),
+    "list_hub_updates": ("GET", "/hub/updates"),
+    "hub_update": ("POST", "/hub/update"),
 }
 
 ZIP = {"Content-Type": "application/zip"}
@@ -636,6 +648,26 @@ class NE:
 
     async def set_pairing_memory(self, template_id: str, player_id: str, body: dict):
         return await self._op("set_pairing_memory", json=body, template_id=template_id, player_id=player_id)
+
+    # ---- content hubs ----
+    async def list_hub_items(self, kind: Optional[str] = None):
+        """{items: [a manifest with its `source`], problems: [{source, detail}]}: the newest version of each."""
+        return await self._op("list_hub_items", params=_q(kind=kind))
+
+    async def hub_item(self, kind: str, hub_id: str, version: Optional[int] = None, source: Optional[str] = None,
+                       full: Optional[bool] = None):
+        """One item before it is added, with `counts` and `picture`; `full`: its content too, secrets included."""
+        return await self._op("hub_item", params=_q(version=version, source=source, full=full), kind=kind, hub_id=hub_id)
+
+    async def hub_add(self, body: dict):
+        """{era?, setting?, characters, dry_run}: what was (or would be) added, all of it or nothing."""
+        return await self._op("hub_add", json=body)
+
+    async def list_hub_updates(self):
+        return await self._op("list_hub_updates")
+
+    async def hub_update(self, kind: str, item_id: str):
+        return await self._op("hub_update", json={"kind": kind, "id": item_id})
 
     # ---- imports and exports ----
     async def import_template(self, body: dict):

@@ -15,7 +15,8 @@ SPEC = Path(__file__).resolve().parents[2] / "narrative_engine" / "openapi" / "v
 NOT_USED = {"list_drafts", "get_draft", "approve_draft", "reject_draft",      # the GM's drafts (D-2)
             # players who aren't the author (narrative_engine #35): Whimsy's player is the author
             "campaign_player_view", "list_campaign_members", "set_campaign_member", "remove_campaign_member",
-            "add_campaign_player", "remove_campaign_player"}
+            "add_campaign_player", "remove_campaign_player",
+            "world_hub_item", "template_hub_item"}     # publishing to a hub: spec-content-hub.md S-8
 
 
 def run(coro):

@@ -9,7 +9,7 @@ FOOT = [("settings", "Settings", "mdi-cog-outline"), ("help", "Guide", "mdi-book
 
 # The pages of a part, as the tabs at the top of each of them: (address, label).
 TABS = {
-    "worlds": [("worlds", "Worlds"), ("campaigns", "Campaigns"), ("packs", "Import")],
+    "worlds": [("worlds", "Worlds"), ("campaigns", "Campaigns"), ("packs", "Import"), ("hub", "Hub")],
     "people": [("discover", "Cast"), ("personas", "Personas"), ("portrait-style", "Portrait style")],
     "chats": [("chats", "Chats"), ("relationships", "Starting relationships")],
 }

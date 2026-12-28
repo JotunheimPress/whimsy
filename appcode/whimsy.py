@@ -32,6 +32,7 @@ from ui.campaigns import CampaignsView
 from ui.chat import ChatView
 from ui.chats import ChatsView
 from ui.discover import DiscoverView
+from ui.hub import HubView
 from ui.menu import FOOT, HOME, MENU, href, part, tabs
 from ui.packs import PacksView
 from ui.people import PersonasView, PresetsView, RelationshipsView
@@ -55,6 +56,7 @@ SCREENS = {
     "character": DiscoverView,      # Discover with a profile open: #/character/<id>
     "help": HelpView,
     "new-story": SetupView,         # a first story, step by step: #/new-story, then #/new-story/<id>/<step>
+    "hub": HubView,                 # #/hub, or #/hub/<era|character|style>
     "create-ai": CreatorView,       # Create with AI (#62): the list, or #/create-ai/<id>
     "portrait-style": PortraitStyleView,   # #/portrait-style or #/portrait-style/<id> (PORTRAIT_PARITY_PLAN.md S-4)
 }
