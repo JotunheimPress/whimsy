@@ -11,17 +11,23 @@ import asyncio
 import base64
 import copy
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "appcode"))
+
 from appcode.bff.creator import Creator
 from services import npc_client, npc_creator, web_sessions
 from tests.fake_auth import signed_in
+from ui import basis
 
+# From npc_maker before it asked what a character is based on, and since (made the same way on 2026-12-28).
 VIEW = json.loads((Path(__file__).parent / "fixtures" / "npc_interview_character.json").read_text())
+BASED = json.loads((Path(__file__).parent / "fixtures" / "npc_interview_based_on.json").read_text())
 
 
 def run(coro):
@@ -84,6 +90,11 @@ class Maker:
                                   content=b"".join(f"data: {json.dumps(e)}\n\n".encode() for e in events))
         if step == "aspects":
             return self._view(iid, aspects={**self.views[iid]["aspects"], parts[3]: {"status": "user", "value": body["value"]}})
+        if step == "basis":
+            if self.views[iid]["status"] != "asking":
+                return httpx.Response(409, headers={"content-type": "application/problem+json"},
+                                      json={"type": "urn:jotunheim:problem:conflict", "detail": "it is generated already"})
+            return self._view(iid, **body)
         if step == "import":
             card_id = "npc-made-1"
             self.ne.later = (self.shows_after, self.project, card_id)
@@ -230,3 +241,59 @@ def test_npc_makers_interview_has_every_field_whimsys_page_reads():
         assert a["shape"] in ("text", "list", "choice")
     assert set(VIEW["turns"][0]) >= {"role", "text", "options", "aspect"}
     assert VIEW["status"] == own["status"] and VIEW["kind"] == own["kind"] == "character"
+
+
+# ---- what a character is based on (npc_maker's CHARACTER_BASIS_PLAN.md S-6) --------------------------------
+def test_the_choice_shows_only_for_an_npc_maker_that_has_it(setup):
+    s = setup
+    iid = run(s.creator.start("character", "Fiona"))["data"]["id"]
+    older = run(s.creator.get(iid))["data"]
+    assert iid.startswith("npc-") and not basis.offered(older)
+    s.maker.views["iv1"] = {**copy.deepcopy(BASED), "id": "iv1"}
+    assert basis.offered(run(s.creator.get(iid))["data"])
+    own = run(s.creator.start("player_character", "x"))
+    assert own["ok"] and not basis.offered(own["data"])
+    assert not basis.offered({**BASED, "id": "abc"}), "Whimsy's own interviews never have it"
+
+
+def test_the_choice_is_saved_in_npc_maker(setup):
+    s = setup
+    run(s.creator.start("character", "Fiona"))
+    s.maker.views["iv1"] = {**copy.deepcopy(BASED), "id": "iv1"}
+    r = run(s.creator.basis("npc-iv1", "altered", "Amber", "", "Her brother never fell"))
+    assert r["ok"] and r["data"]["id"] == "npc-iv1" and r["data"]["changes"] == "Her brother never fell"
+    req = s.maker.requests[-1]
+    assert req.method == "PUT" and req.url.path.endswith("/interviews/iv1/basis")
+    assert json.loads(req.content) == {"basis": "altered", "work": "Amber", "moment": "",
+                                       "changes": "Her brother never fell"}
+    run(collect(s.creator.generate("npc-iv1")))
+    assert run(s.creator.basis("npc-iv1", "original")) == {"ok": False, "error": "it is generated already"}
+    sent = len(s.maker.requests)
+    assert run(s.creator.basis("w1", "established", "Amber"))["ok"] is False and len(s.maker.requests) == sent
+
+
+def test_the_question_shows_the_fields_its_answer_needs():
+    def form(kind, began=False, **kw):
+        return basis.form({"basis": kind, "work": "", "moment": "", "changes": "", **kw}, began)
+    for words in basis.BASES.values():
+        assert words in form("")
+    assert 'value="original" checked' in form("") and "data-bf" not in form("original")
+    assert 'data-bf="work"' in form("established") and 'data-bf="changes"' not in form("established")
+    assert 'data-bf="changes"' in form("altered")
+    assert "data-basis-done" in form("altered", True) and "data-basis-done" not in form("altered")
+    nasty = form("altered", work='"><script>', changes="</textarea><b>")
+    assert "<script>" not in nasty and "</textarea><b>" not in nasty
+
+
+def test_the_draft_says_what_they_are_based_on_until_it_is_settled():
+    asking = basis.row(BASED)
+    assert "From a book, film or game: The Chronicles of Amber. Just after Patternfall" in asking
+    assert "data-basis-edit" in asking and "data-basis-edit" not in basis.row({**BASED, "status": "generated"})
+    left = {**BASED, "changes": "left from before"}
+    assert "left from before" not in basis.row(left) and "left from before" in basis.row({**left, "basis": "altered"})
+
+
+def test_npc_makers_view_has_what_the_choice_reads():
+    assert {"basis", *basis.TEXTS} <= set(BASED)
+    assert BASED["aspects"]["personality"]["unchecked"] is True and not BASED["aspects"]["name"]["unchecked"]
+    assert all("unchecked" in a for a in BASED["aspects"].values())

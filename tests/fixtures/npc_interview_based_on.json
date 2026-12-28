@@ -1,0 +1,417 @@
+{
+ "schema_version": 1,
+ "id": "d95dde14-9770-4d6b-b6a1-2b6fb056f6f6",
+ "kind": "character",
+ "title": "Fiona",
+ "status": "asking",
+ "aspects": {
+  "name": {
+   "status": "yours",
+   "value": "Fiona",
+   "note": "",
+   "unchecked": false
+  },
+  "role": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "appearance": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "personality": {
+   "status": "ai",
+   "value": "Patient and guarded.",
+   "note": "",
+   "unchecked": true
+  },
+  "speech": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "goals": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "first_line": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "pronouns": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "age": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "background": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "secrets": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "people": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "agency": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "example_lines": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "hair": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "eyes": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "build": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "face": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "clothing": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "setting": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  },
+  "tags": {
+   "status": "open",
+   "value": null,
+   "note": "",
+   "unchecked": false
+  }
+ },
+ "turns": [
+  {
+   "role": "ai",
+   "text": "Let's make an NPC for your cast. If you have notes or an old description, add them as documents and I'll use them; then I'll ask about whatever is still missing.",
+   "options": [],
+   "aspect": "",
+   "at": "2026-12-28T15:04:14.174366"
+  }
+ ],
+ "sources": [],
+ "current": "",
+ "deeper": false,
+ "context": {},
+ "basis": "established",
+ "work": "The Chronicles of Amber",
+ "moment": "Just after Patternfall",
+ "changes": "",
+ "working": "",
+ "created_at": "2026-12-28T15:04:14.174349",
+ "updated_at": "2026-12-28T15:04:14.174359",
+ "kind_label": "a character",
+ "aspect_list": [
+  {
+   "key": "name",
+   "label": "Name",
+   "hint": "What they are called.",
+   "aim": "",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 600,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "role",
+   "label": "Role in the story",
+   "hint": "Who they are to the story: a job, a place in the world, why they matter.",
+   "aim": "",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "appearance",
+   "label": "Appearance",
+   "hint": "How they look: build, face, hair, clothes, one detail people remember.",
+   "aim": "",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 400,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "personality",
+   "label": "Personality",
+   "hint": "Temperament and habits: how they treat people, what they care about.",
+   "aim": "Include what they fear, where they contradict themselves, and how they act under pressure.",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 800,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "speech",
+   "label": "Way of speaking",
+   "hint": "How they talk: short or long sentences, accent, favourite words, formal or not.",
+   "aim": "",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 500,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "goals",
+   "label": "What they want",
+   "hint": "Their goals and motivations, a few short items.",
+   "aim": "Say what they want now and in the long run, why, and what stands in the way.",
+   "required": true,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 5,
+   "invent": true
+  },
+  {
+   "key": "first_line",
+   "label": "First line",
+   "hint": "How they greet someone new, as they would say it.",
+   "aim": "",
+   "required": true,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 400,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "pronouns",
+   "label": "Pronouns",
+   "hint": "she/her, he/him, they/them…",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 40,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "age",
+   "label": "Age",
+   "hint": "An age or a range; free text.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 60,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "background",
+   "label": "Background",
+   "hint": "Where they come from and what shaped them.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 800,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "secrets",
+   "label": "Secrets",
+   "hint": "Things they hide. Only the game master sees these.",
+   "aim": "",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 300,
+   "max_items": 4,
+   "invent": true
+  },
+  {
+   "key": "people",
+   "label": "People they know",
+   "hint": "Others in their life, one per line as: Name - relation - how they feel about them.",
+   "aim": "",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 8,
+   "invent": true
+  },
+  {
+   "key": "agency",
+   "label": "How they act",
+   "hint": "Do they start things, and do they push back?",
+   "aim": "",
+   "required": false,
+   "shape": "choice",
+   "choices": [
+    "Starts things and argues back",
+    "Starts things, goes along with you",
+    "Responds, but argues back",
+    "Follows your lead"
+   ],
+   "max_chars": 600,
+   "max_items": 12,
+   "invent": true
+  },
+  {
+   "key": "example_lines",
+   "label": "Things they'd say",
+   "hint": "A few lines in their own voice, to show how they talk.",
+   "aim": "",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 5,
+   "invent": true
+  },
+  {
+   "key": "hair",
+   "label": "Hair",
+   "hint": "Their hair as it looks: colour, length, style. A few words.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "eyes",
+   "label": "Eyes",
+   "hint": "Their eyes: colour, and anything striking about them. A few words.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "build",
+   "label": "Build",
+   "hint": "Height and build: tall, stocky, wiry, slight… A few words.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "face",
+   "label": "Face",
+   "hint": "Their face and skin: marks, scars, beard, expression lines. A few words.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "clothing",
+   "label": "Clothing",
+   "hint": "What they usually wear, as one could draw it.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "setting",
+   "label": "Usual place",
+   "hint": "Where they are usually seen, as a picture's background: a room, a street, a deck.",
+   "aim": "",
+   "required": false,
+   "shape": "text",
+   "choices": [],
+   "max_chars": 200,
+   "max_items": 12,
+   "invent": false
+  },
+  {
+   "key": "tags",
+   "label": "Tags",
+   "hint": "A few words to find them by: genre, mood, role.",
+   "aim": "",
+   "required": false,
+   "shape": "list",
+   "choices": [],
+   "max_chars": 30,
+   "max_items": 6,
+   "invent": true
+  }
+ ],
+ "review": null,
+ "imported": null
+}

@@ -8,7 +8,8 @@ on the server on its own and saves itself: a cut stream or a closed page doesn't
 
 **Characters on npc_maker** (NPC_MAKER_PLAN.md S-6): with the switch on and the player's project moved, a new
 character interview (not from a world) is npc_maker's, its id prefixed ``npc-`` (``services/npc_creator.py``);
-each method sends such an id there and answers in the same shapes, so ``ui/creator.py`` is unchanged.
+each method sends such an id there and answers in the same shapes. The page shows one thing more for them:
+what the character is based on (``basis``, ``ui/basis.py``).
 
 Holds nothing between calls (pytincture re-executes this module per call).
 """
@@ -223,6 +224,18 @@ class Creator:
             return await self._npc(go)
 
         return await self._call(main.edit_interview_aspect, iid or "", key or "", InterviewEdit(value=value))
+
+    async def basis(self, iid: str, basis: str, work: str = "", moment: str = "", changes: str = "") -> dict:
+        """What the character is based on, until it is generated: npc_maker's interviews only."""
+        from services import npc_creator
+
+        if not npc_creator.is_npc(iid):
+            return {"ok": False, "error": "This one can't be based on someone else's story."}
+
+        async def go(npc, cur):
+            return npc_creator.mark(await npc.set_basis(npc_creator.bare(iid), basis or "", work or "", moment or "",
+                                                        changes or ""))
+        return await self._npc(go)
 
     async def do_import(self, iid: str) -> dict:
         import main
