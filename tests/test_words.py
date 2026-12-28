@@ -60,6 +60,19 @@ def test_what_narrative_engine_says_is_put_in_the_same_words():
 def test_the_guide_does_not_either():
     page = (ROOT / "whimsy_web/assets/help.html").read_text(encoding="utf-8")
     assert not re.search(r"scenario|\bsetting\b", re.sub(r"(?s)<pre>.*?</pre>", "", page), re.I)
+    # Shown as it is, not through a template: a template's marks would be read by the player.
+    assert "{%" not in page and "#}" not in page
+    from html.parser import HTMLParser
+    open_tags = []
+
+    class Check(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            open_tags.append(tag)
+
+        def handle_endtag(self, tag):
+            assert open_tags.pop() == tag, self.getpos()
+    Check().feed(page)
+    assert open_tags == []
 
 
 def test_a_campaign_is_listed_with_its_playthroughs():

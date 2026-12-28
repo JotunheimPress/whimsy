@@ -1,9 +1,4 @@
 <!-- The in-app guide, served at /pmedia/help.html and shown on the Guide screen. -->
- keeps Jinja from reading
-   {{char}} / {{user}} as template variables: before this, they rendered as nothing and the
-   copy-paste example prompts were missing their macros. #}
-{% raw %}
-
           <section>
             <h2>What Whimsy is</h2>
             <p>Whimsy tells stories with you in them. You play one character. The AI is the narrator and everyone you
@@ -15,6 +10,7 @@
               <li>The <strong>cast</strong> are the people of an era. The AI plays them.</li>
               <li>Your <strong>persona</strong> is who you play: someone new, or one of the cast.</li>
               <li>A <strong>campaign</strong> is a story in an era: where it opens, and what is happening.</li>
+              <li>A <strong>playthrough</strong> is one time you play a campaign.</li>
             </ul>
             <p><strong>Settings</strong> is only for the app itself.</p>
           </section>
@@ -42,16 +38,39 @@
             <ul>
               <li><strong>Play</strong>: go on with your last story, or start one.</li>
               <li><strong>Worlds</strong>: your worlds with their eras, all campaigns, and Import.</li>
-              <li><strong>People</strong>: the cast, and your personas.</li>
+              <li><strong>People</strong>: the cast, your personas, and how portraits are drawn.</li>
               <li><strong>Chats</strong>: just you and one character.</li>
               <li><strong>Hub</strong>: worlds, characters and portrait styles others shared.</li>
+              <li><strong>Settings</strong>: your password, your library file, and how much the model reads and remembers. An
+                admin adds and removes people there too.</li>
+            </ul>
+            <p>The button with your persona's name, at the foot of the menu, changes who you are in new chats.</p>
+          </section>
+
+          <section>
+            <h2>Making worlds and people</h2>
+            <ul>
+              <li><strong>Worlds</strong>: <strong>Build a world</strong> has the AI ask about it, one question at a time;
+                <strong>Write one yourself</strong> gives you an empty page. <strong>Add an era</strong> gives a world another
+                time to play in. On an era, <strong>New campaign in this era</strong> and <strong>Add someone</strong> work
+                with AI or by hand.</li>
+              <li><strong>Who may know it:</strong> every note in a world's lorebook says who knows it, from everyone to the
+                narrator alone. Others learn it only when someone who knows it tells them in the story.</li>
+              <li><strong>People → Cast</strong>: <strong>New cast member</strong> opens the Studio, where
+                <strong>Import card</strong> takes cards from SillyTavern or Chub, and most other character files.
+                <strong>Make one with AI</strong> asks you about them instead.</li>
+              <li><strong>One person can be in many eras.</strong> Their profile's <strong>Eras and campaigns</strong> says
+                which.</li>
+              <li><strong>People → Personas</strong>: who you play. Their secrets are known only to the narrator, who may hint
+                at them.</li>
             </ul>
           </section>
 
           <section>
             <h2>Playing a story</h2>
-            <p>Playing a campaign again, as someone else or with other choices, leaves the first time as it was. Each time is then a
-              <strong>playthrough</strong>, listed under its campaign. Go back and branch from the
+            <p>Playing a campaign again, as someone else or with other choices, leaves the first time as it was: each
+              playthrough is listed under its campaign, in <strong>Worlds → Campaigns</strong>. To play one of the cast, choose
+              them under <strong>You play</strong>, or <strong>Play as…</strong> on their profile. Go back and branch from the
               <strong>Saves</strong> tab.</p>
             <p>An era adds to its world or replaces what is different. One with dates can have a
               <strong>timeline</strong>: its events happen on their day unless your story changes them, and nobody in the
@@ -61,6 +80,8 @@
             <ul>
               <li><strong>Send</strong> is what you do or say. The narrator answers, unless the scene has a
                 <strong>core AI</strong>.</li>
+              <li><strong>To</strong> says who your turn is for: everyone, one person in the scene, or
+                <strong>Auto</strong>. It stays until you change it.</li>
               <li><strong>Core AI:</strong> in the cast, a side character's ⋯ menu has “Make core AI for this
                 scene”. The AI then plays them from their own point of view, knowing only what they know,
                 and Send goes to them, as in a chat. One at a time, and only for the scene: a new scene starts
@@ -79,14 +100,42 @@
             <p><strong>The storyteller</strong> gives a story a direction: something your character wants, trouble
               on the way to it, a price, and a change. It never decides what you do, and it doesn't say what it has
               in mind. The <strong>Story</strong> tab keeps what has happened, and turns it on or off.</p>
-            <p><strong>Chats</strong> are apart from stories: just you and one character, with a
-              relationship that grows, and long memory. Start one from a character under People.
-              The tips below are about the system prompt of a character's chat scenes.</p>
+          </section>
+
+          <section>
+            <h2>Chatting with one character</h2>
+            <p><strong>Chats</strong> are apart from stories: just you and one character, with a relationship that grows and a
+              long memory. Open someone under <strong>People → Cast</strong> and choose <strong>Start chat</strong>.</p>
+            <ul>
+              <li><strong>Memory…</strong>, in the chat's ⋮ menu, shows what they remember. Correct or remove anything that is
+                wrong.</li>
+              <li><strong>Where you start…</strong>, on their profile, is for people you already know: family or old friends
+                needn't begin as strangers.</li>
+              <li><strong>One-off scene…</strong>, on their profile, plays a scene that doesn't change your lasting relationship.
+                Make one first under <strong>Chats → Starting relationships</strong>.</li>
+              <li><strong>Story style</strong> writes longer passages, as in a novel, instead of one short reply.</li>
+            </ul>
+            <p>How a character writes is set by their system prompt: see the tips at the end of this guide.</p>
+          </section>
+
+          <section>
+            <h2>Portraits</h2>
+            <p>You can always upload a picture in the Studio, with <strong>Choose portrait</strong>. If the Studio has a
+              <strong>Looks</strong> section, Whimsy can draw them too.</p>
+            <ul>
+              <li>Fill in <strong>Looks</strong>, choose a <strong>Style</strong> and press
+                <strong>Generate portraits</strong>. Nothing changes until you <strong>Approve</strong> one.</li>
+              <li><strong>People → Portrait style</strong> holds the styles. The default one makes your portraits match.
+                <strong>Copy</strong> a preset to change it, or use <strong>Make a style with AI</strong>. <strong>Try it</strong>
+                draws one picture before you save.</li>
+              <li>For the full-size picture, use <strong>Export</strong> on their profile, then <strong>Portrait only · full
+                size</strong>.</li>
+            </ul>
           </section>
 
           <section>
             <h2>Sharing an adventure</h2>
-            <p>Under <strong>Worlds → Campaigns</strong>, open the campaign and choose <strong>Create adventure pack</strong>. It
+            <p>Under <strong>Worlds → Campaigns</strong>, click the campaign's name and choose <strong>Create adventure pack</strong>. It
               makes one file that anyone with Whimsy can play: the campaign, its world and everyone in them,
               for a fresh start. The story you played isn't in it.</p>
             <ul>
@@ -111,13 +160,20 @@
                 its characters come along. Then it shows what will be added.</li>
               <li><b>Secrets of someone you left out</b> wait for them. Until you add that character, only the narrator
                 knows.</li>
+              <li><b>A character</b> can be added alone, or later to an era you added without them. The secrets that waited
+                for them there become theirs.</li>
               <li><b>Portrait styles</b> are added on their own and never change the style you use. Choose one in Portrait
                 style.</li>
-              <li><b>Newer versions</b> are listed when there are any. A copy you changed is never replaced.</li>
+              <li><b>Newer versions</b> are listed when there are any. A copy you changed is never replaced
+                unless you choose to.</li>
             </ul>
             <p>An admin can put things there too: <b>Share to the hub…</b> is in a world's editor, on a character's
-              profile and on a portrait style of your own. It shows every text that goes out, as last saved, before anything is shared.</p>
+              profile and on a portrait style of your own. It shows every text that goes out, as last saved, before anything is shared.
+              Secrets go out too, and a version that is out can't be taken back here. Each thing is shared on its own: for a
+              complete era, share its world and its characters as well.</p>
+          </section>
 
+          <section>
             <h2>Taking your library to another Whimsy</h2>
             <p>In <strong>Settings → Your library</strong>, <strong>Export my library</strong> saves your
               characters, personas, worlds, campaigns, settings and where each relationship starts as one
@@ -148,13 +204,13 @@
                 → example dialogue</li>
               <li>memory (pinned facts + running summary)</li>
               <li>…the chat history…</li>
-              <li><strong>Post-history instructions</strong> — a second system message <em>after</em> the history</li>
+              <li><strong>Writing reminder</strong> — a second system message <em>after</em> the history</li>
             </ol>
 
             <h3>Two slots, different jobs</h3>
             <ul>
               <li><strong>System prompt (top):</strong> the frame. Read first, but a long chat can drift from it.</li>
-              <li><strong>Post-history instructions (bottom):</strong> strongest adherence. Put the one or two
+              <li><strong>Writing reminder (bottom):</strong> strongest adherence. Put the one or two
                 hard rules the model keeps forgetting here (e.g. “Never write {{user}}’s dialogue”).</li>
             </ul>
 
@@ -173,7 +229,7 @@
             <p>Your custom prompt <strong>fully replaces</strong> the built-in default — which is where the
               guardrails live (one reply, stay in character, don’t speak for {{user}}, no repetition, never
               mention being an AI). If you write a bare prompt, <strong>bake those in</strong> or keep them in
-              Post-history instructions.</p>
+              the Writing reminder.</p>
 
             <h3>Examples — copy &amp; paste into a card’s System prompt</h3>
 
@@ -195,6 +251,13 @@
               <pre>You are {{char}} texting {{user}}. Casual, warm, lowercase, no narration or *actions* — just what you'd actually type. 1–3 short lines. Never text as {{user}}; stay in character.</pre>
             </div>
 
-            <p class="muted">Both fields live in the character editor (System prompt / Post-history
-              instructions) and are per-character.</p>
+            <p class="muted">Both are in the Studio, for each character: <strong>System prompt</strong> under Advanced, and
+              <strong>Writing reminder</strong> under Personality. Other apps call the second one post-history
+              instructions.</p>
+          </section>
+
+          <section>
+            <h2>More help</h2>
+            <p>The <a href="https://github.com/JotunheimPress/whimsy/wiki" target="_blank" rel="noopener">Whimsy wiki</a> explains
+              every page in full. It opens on the internet, in a new tab.</p>
           </section>
