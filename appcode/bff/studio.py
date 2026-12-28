@@ -302,24 +302,27 @@ class Studio:
                 raise
             return failed
 
-    async def portrait_prompt(self, card_id: str, fields: dict, look: dict | None = None) -> dict:
-        """The prompt a portrait would be drawn from, of the form as it stands, in the project's default style
+    async def portrait_prompt(self, card_id: str, fields: dict, look: dict | None = None,
+                              template_id: str = "") -> dict:
+        """The prompt a portrait would be drawn from, of the form as it stands, in that style or the project's default
         (PORTRAIT_PARITY_PLAN.md S-3, as npc_maker's Studio): {ok, positive, negative}."""
         card = {k: str((fields or {}).get(k) or "") for k in PROMPT_FIELDS}
-        r = await self._maker(card_id, lambda c, npc: c.prompt(npc, card=card, look=look or {}),
+        r = await self._maker(card_id, lambda c, npc: c.prompt(npc, template_id or None, card=card, look=look or {}),
                               "The portrait style can't be read right now.")
         if not r["ok"]:
             return r
         v = r["value"] or {}
         return {"ok": True, "positive": str(v.get("positive") or ""), "negative": str(v.get("negative") or "")}
 
-    async def draw_portraits(self, card_id: str, count: int = 2, prompt: str = "", request_id: str = "") -> dict:
+    async def draw_portraits(self, card_id: str, count: int = 2, prompt: str = "", request_id: str = "",
+                             template_id: str = "") -> dict:
         """Start npc_maker drawing `count` (1–4) pictures of the saved character, queued behind whatever runs.
         `prompt`: the player's edit of the shown prompt, kept with the pictures; `request_id`: the same again is
-        the same job. {ok, job_id, state, ahead}."""
+        the same job; `template_id`: the portrait style, else the project's default. {ok, job_id, state, ahead}."""
         n = max(1, min(4, int(count or 2)))
         r = await self._maker(card_id, lambda c, npc: c.portrait_job(
-            npc, n, prompt=(prompt or "").strip() or None, request_id=(request_id or "")[:100] or None))
+            npc, n, prompt=(prompt or "").strip() or None, request_id=(request_id or "")[:100] or None,
+            template_id=template_id or None))
         if not r["ok"]:
             return r
         job = r["value"] or {}
@@ -349,15 +352,15 @@ class Studio:
 
     async def candidates(self, card_id: str) -> dict:
         """The character's pictures waiting to be chosen, newest first, as npc_maker keeps them until approved
-        or thrown away: {ok, candidates: [{id, url, family, seed, approved_at, draft}]}. `draft`: drawn by a
-        portrait style's Try it."""
+        or thrown away: {ok, candidates: [{id, url, family, seed, approved_at, template_id}]}, `template_id`
+        "draft" when drawn by a portrait style's Try it."""
         r = await self._maker(card_id, lambda c, npc: c.candidates(npc))
         if not r["ok"]:
             return r
         return {"ok": True, "candidates": [
             {"id": str(x.get("id") or ""), "url": CANDIDATE_URL.format(x.get("id")),
              "family": str(x.get("family") or ""), "seed": int(x.get("seed") or 0),
-             "approved_at": x.get("approved_at") or None, "draft": x.get("template_id") == "draft"}
+             "approved_at": x.get("approved_at") or None, "template_id": str(x.get("template_id") or "")}
             for x in (r["value"] or []) if isinstance(x, dict) and x.get("id")]}
 
     async def discard_portrait(self, candidate_id: str) -> dict:

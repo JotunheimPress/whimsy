@@ -254,9 +254,9 @@ def test_candidates_are_listed_by_the_characters_npc_id_with_family_and_seed(set
     assert s.maker.requests[-1].url.path.endswith(f"/npcs/npc-of-{s.card.id}/portrait-candidates")
     assert r == {"ok": True, "candidates": [
         {"id": "c1", "url": "/pmedia/portrait-candidates/c1", "family": "sdxl", "seed": 42, "approved_at": None,
-         "draft": False},
+         "template_id": "t"},
         {"id": "c2", "url": "/pmedia/portrait-candidates/c2", "family": "flux2", "seed": 7,
-         "approved_at": "2026-12-14T09:00:00+00:00", "draft": True}]}
+         "approved_at": "2026-12-14T09:00:00+00:00", "template_id": "draft"}]}
 
 
 def test_discard_throws_one_away(setup):
@@ -417,3 +417,28 @@ def test_npc_makers_slow_calls_fit_in_pytinctures_30_seconds():
     from appcode.bff import studio
     from services import npc_creator
     assert npc_client.SLOW_TIMEOUT + max(studio.SEEN_WAIT_S, npc_creator.SEEN_WAIT_S) < 27
+
+
+def test_the_style_picker_starts_on_the_default_and_lists_the_rest():
+    from appcode.ui.style_pick import still_there, style_name, style_options
+    listed = {"default": "p1", "templates": [
+        {"id": "p1", "preset": True, "template": {"name": "Oil"}}, {"id": "p2", "preset": True, "template": {"name": "Ink"}},
+        {"id": "own", "preset": False, "template": {"name": "Trumps <b>"}}]}
+    html = style_options(listed, "own")
+    assert html.startswith('<option value="">Oil (the default)</option><optgroup label="This project">')
+    assert '<option value="own" selected>Trumps &lt;b&gt;</option>' in html and html.count("<option") == 3
+    assert html.index("This project") < html.index("Presets") < html.index("Ink")
+    assert style_options({}) == '<option value="">The project&#x27;s default</option>'     # not read yet, or npc_maker is down
+    assert [still_there(listed, x) for x in ("own", "gone", "p1", "")] == ["own", "", "", ""]
+    assert [style_name(listed, x) for x in ("p2", "gone", "draft")] == ["Ink", "", "A style being tried"]
+
+
+def test_a_picked_style_is_what_the_prompt_and_the_pictures_use(setup):
+    s = setup
+    assert run(s.studio.portrait_prompt(s.card.id, {"name": "Mara"}, {}, "ink"))["ok"]
+    assert run(s.studio.draw_portraits(s.card.id, 1, "", "r1", "ink"))["ok"]
+    assert run(s.studio.draw_portraits(s.card.id, 1, "", "r2", ""))["ok"]
+    sent = [json.loads(r.content) for r in s.maker.requests if r.method == "POST"]
+    assert [b.get("template_id") for b in sent] == ["ink", "ink", None]                 # none: the project's default
+    s.maker.listed = [{"id": "c1", "template_id": "ink"}, {"id": "c2", "template_id": "draft"}]
+    assert [c["template_id"] for c in run(s.studio.candidates(s.card.id))["candidates"]] == ["ink", "draft"]
