@@ -13,6 +13,7 @@ from wapyt import message
 
 from bff.campaigns import Campaigns
 from ui.common import Listeners, Modal, attr, closest, download_json, esc, failed, spawn, toast
+from ui.timeline import TimelineEditor
 from ui.world_rows import by_setting, dates, inherited
 
 VISIBILITY = [("public", "Everyone"), ("family", "Family"), ("restricted", "Only those listed"),
@@ -234,6 +235,10 @@ class WorldEditor:
         self.modal.listeners.on(self.modal.panel, "click", self._on_click)
         self.modal.listeners.on(self.modal.panel, "change", self._on_change)
         self._layers()
+        box = self.modal.panel.querySelector("#we-timeline")
+        d = view.data
+        self.timeline = TimelineEditor(box, w.get("timeline"), [(x["id"], x["name"]) for x in
+                                       [*(d.get("personas") or []), *chars]]) if box else None
 
     # --- settings and eras (WORLD_ERAS_PLAN.md S-2) ---
     def _era_html(self) -> str:
@@ -253,7 +258,9 @@ class WorldEditor:
                 '<div class="pt-row2">'
                 f'<label>Starts<input type="text" id="we-starts" maxlength="10" value="{esc(w.get("starts") or "")}" placeholder="1912-04-10"></label>'
                 f'<label>Ends<input type="text" id="we-ends" maxlength="10" value="{esc(w.get("ends") or "")}" placeholder="1912-04-15"></label>'
-                '</div></div>')
+                '</div><h3 class="pt-sub">Timeline <small>what happens in this era, each on its day, unless a story '
+                'changes it</small></h3><p class="pt-dim pt-open-tip">Nobody in a story knows of an event before its day, '
+                'but the narrator and those you tick. It needs the day this world starts.</p><div id="we-timeline"></div></div>')
 
     def _setting(self) -> dict:
         """The setting picked in "Builds on", or {}."""
@@ -297,6 +304,9 @@ class WorldEditor:
         box.lastElementChild.querySelector("textarea").focus()
 
     def _on_click(self, ev) -> None:
+        if self.timeline and closest(ev, "#we-timeline") and self.timeline.click(ev.target):
+            ev.preventDefault()
+            return
         rep = closest(ev, "[data-replace]")
         if rep:
             ev.preventDefault()
@@ -347,7 +357,7 @@ class WorldEditor:
                   "lore": read_world_lore(p, self.lore)}
         if p.querySelector("#we-setting"):
             setting = bool(p.querySelector("#we-setting").checked)
-            fields.update(kind="setting" if setting else "world")
+            fields.update(kind="setting" if setting else "world", timeline=self.timeline.value())
             for name, box in (("builds_on", "#we-builds"), ("starts", "#we-starts"), ("ends", "#we-ends")):
                 fields[name] = "" if setting else str(p.querySelector(box).value).strip()
         r = await Campaigns().save_world(self.w.get("id", ""), fields)

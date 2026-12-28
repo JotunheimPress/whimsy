@@ -39,6 +39,7 @@ WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", 
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",
                    "members", "people", "opening", "initial_state", "story", "starts_on", "timeline",
                    "rules", "narrator_guidance", "leaves_out", "created_at", "updated_at")
+TIMELINE_MAX = 200                                       # narrative_engine's models.TIMELINE_MAX
 TARGET_OUT = {"her": "core", "me": "player"}
 TARGET_IN = {v: k for k, v in TARGET_OUT.items()}
 _STORED = ("id", "project_id", "created_at", "updated_at")
@@ -162,6 +163,31 @@ def iso_day(v) -> str:
 
     text = str(v or "").strip()
     return date.fromisoformat(text).isoformat() if text else ""
+
+
+def clean_timeline(events) -> List[Dict[str, Any]]:
+    """Events as narrative_engine takes them, by day, each with an id. A ValueError says what to fix."""
+    out, seen = [], set()
+    for e in events or []:
+        if not isinstance(e, dict):
+            continue
+        e, name = dict(e), str(e.get("name") or "").strip() or "an event without a name"
+        for k in ("on", "until"):
+            try:
+                e[k] = iso_day(e.get(k))
+            except ValueError:
+                raise ValueError(f"{name}: its day should be like 1912-04-14") from None
+        if not e["on"]:
+            raise ValueError(f"{name} needs its day")
+        if e["until"] and e["until"] < e["on"]:
+            raise ValueError(f"{name} ends before it begins")
+        if not e.get("id") or e["id"] in seen:
+            e["id"] = uuid.uuid4().hex[:12]
+        seen.add(e["id"])
+        out.append(e)
+    if len(out) > TIMELINE_MAX:
+        raise ValueError(f"a timeline has at most {TIMELINE_MAX} events")
+    return sorted(out, key=lambda e: (e["on"], e["until"]))
 
 
 # --- worlds -------------------------------------------------------------------------------------------------

@@ -189,6 +189,8 @@ class Campaigns:
             c["state"]["scene"] += 1
             if body.get("location"):
                 c["state"]["location"] = body["location"]
+            if body.get("on"):
+                c["state"]["on"] = body["on"]
             c["events"].append({"id": uuid.uuid4().hex, "type": "scene_changed", "text": "", "segments": []})
             return httpx.Response(200, json={"scene": c["state"]["scene"], "present": body.get("present") or [],
                                              "disposable": [], "revision": self.bump(c)})
@@ -220,6 +222,17 @@ class Campaigns:
             if self.old_engine:                   # a narrative_engine from before the route: FastAPI's own 404
                 return httpx.Response(404, json={"detail": "Not Found"})
             return httpx.Response(200, json=self.scenario_view(project, c, req.url.params.get("secrets") == "true"))
+        if sub == "timeline":                     # what a test put there; secrets would bring the rest
+            out = {"on": c["state"].get("on", ""), "events": [], "coming": [], **(c.get("timeline") or {})}
+            if req.url.params.get("secrets") == "true":
+                out["events"] = [*out["events"], {"id": "hidden", "name": "THE-SECRET"}]
+            return httpx.Response(200, json=out)
+        if sub.startswith("timeline/"):
+            e = next((e for e in (c.get("timeline") or {}).get("events") or [] if e["id"] == sub[9:]), None)
+            if e is None:
+                return problem(404, "not-found", "no such event has happened yet")
+            e.update(status=body["status"] or "happened", note=body["note"])
+            return httpx.Response(200, json={"event": e, "revision": self.bump(c)})
         if sub == "story":
             told = c.get("story") or {"told": [], "complete": []}
             if req.url.params.get("secrets") == "true":

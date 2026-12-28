@@ -82,12 +82,13 @@ def _set_suggest(cid: str, on: bool) -> None:
         pass
 from ui.cast_filter import PRESENCE_FILTERS, TIER_FILTERS, is_filtered, select
 from ui.chat import md
+from ui.timeline import day_name
 from ui.common import (Listeners, Modal, attr, avatar_html, by_id, closest, download_json, esc, failed,
                        persona_url, portrait_url, spawn, toast)
 
 TABS = [("cast", "Cast", "mdi-account-group-outline"), ("scene", "Scene", "mdi-map-marker-outline"),
         ("scenario", "Campaign", "mdi-book-open-page-variant-outline"),
-        ("story", "Story", "mdi-map-marker-path"),
+        ("story", "Story", "mdi-map-marker-path"), ("timeline", "Timeline", "mdi-calendar-clock-outline"),
         ("saves", "Saves", "mdi-content-save-outline"), ("debug", "Debug", "mdi-bug-outline")]
 TIERS = [("core", "Core"), ("side", "Side characters"), ("associate", "Associates"), ("ephemeral", "Met in passing")]
 PRESENCE = {"present": "here", "nearby": "nearby", "absent": "away"}
@@ -115,6 +116,8 @@ class CampaignView:
         self.scen_loading = False
         self.told: dict = {}                  # the Story tab's answer (STORY_CIRCLE_PLAN.md S-2)
         self.told_req = 0
+        self.times: dict = {}                 # the Timeline tab's answer (WORLD_ERAS_PLAN.md S-4)
+        self.times_req = 0
         self.listeners = Listeners()
         self.menu = ContextMenu(ContextMenuConfig(items=[MenuItem(id="x", label="…")]))
         self.menu.on_select(self._on_menu)
@@ -356,7 +359,7 @@ class CampaignView:
         self._sync_rpbar()
         c, st = self.data["campaign"], self.data["state"]
         by_id("cg-name").textContent = c["name"]
-        where = [x for x in (st.get("location"), st.get("date")) if x]
+        where = [x for x in (st.get("location"), day_name(st.get("on")), st.get("date")) if x]
         by_id("cg-sub").textContent = " · ".join(where + [f'{self.data["world"]["name"]}, scene {st.get("scene", 1)}'])
 
     # --- the story -------------------------------------------------------------------
@@ -724,6 +727,11 @@ class CampaignView:
             return
         for b in self.root.querySelectorAll("[data-tab]"):
             b.classList.toggle("on", attr(b, "data-tab") == self.tab)
+            if attr(b, "data-tab") == "timeline":              # only in a world with dates
+                b.hidden = not self.data["state"].get("on")
+        if self.tab == "timeline" and not self.data["state"].get("on"):
+            self.tab = "scene"
+            return self._render_side()
         if self.tab == "cast":
             body.innerHTML = self._cast_html()
         elif self.tab == "scene":
@@ -742,6 +750,13 @@ class CampaignView:
             if not self._told_fresh:
                 spawn(self._load_told(self.told_req), "story")
             self._told_fresh = False
+        elif self.tab == "timeline":
+            from ui.timeline import tab_html
+            body.innerHTML = tab_html(self.times)
+            self.times_req += 1                               # read again at every render: a turn may have moved the day
+            if not self._times_fresh:
+                spawn(self._load_times(self.times_req), "timeline")
+            self._times_fresh = False
         elif self.tab == "saves":
             body.innerHTML = self._saves_html()
         else:
@@ -763,6 +778,31 @@ class CampaignView:
         if self.tab == "story":
             self._told_fresh = True
             self._render_side()
+
+    _times_fresh = False
+
+    async def _load_times(self, req: int) -> None:
+        r = await Campaigns().timeline(self.cid)
+        if req != self.times_req or self.root is None:
+            return
+        self.times = r if isinstance(r, dict) else {"ok": False}
+        if self.tab == "timeline":
+            self._times_fresh = True
+            self._render_side()
+
+    async def _mark(self, event_id: str, status: str) -> None:
+        """What became of an event, by the player: how it went, that it didn't happen, or as it was written."""
+        e = next((x for x in self.times.get("events") or [] if x["id"] == event_id), {})
+        note = ""
+        if status == "changed":
+            note = await message.prompt(f"How did {e.get('name') or 'it'} go in this playthrough?", title="It went differently",
+                                        value=e.get("note") or "")
+            if note is None or not note.strip():
+                return
+        r = await Campaigns().mark_event(self.cid, event_id, status, note)
+        if failed(r, "change that event"):
+            return
+        await self.load()
 
     async def _load_scenario(self, req: int, secrets: bool) -> None:
         r = None
@@ -875,6 +915,8 @@ class CampaignView:
         return ('<div class="pt-form">'
                 f'<label>Place<input type="text" id="cg-place" value="{esc(st.get("location") or "")}" maxlength="120"></label>'
                 f'<label>Time<input type="text" id="cg-date" value="{esc(st.get("date") or "")}" maxlength="80"></label>'
+                + (f'<label>Day<input type="text" id="cg-on" value="{esc(st.get("on") or "")}" maxlength="10" '
+                   'placeholder="1912-04-14"></label>' if "on" in st else "") +
                 f'<div class="pt-checks">{boxes or "<span class=pt-dim>Nobody else in the cast yet.</span>"}</div>'
                 '<p class="pt-dim">A new scene sends people you met in passing on their way, unless you pin them.</p>'
                 '<button class="pt-btn primary" data-newscene="1"><i class="mdi mdi-map-marker-right-outline"></i>Start a new scene</button>'
@@ -1044,6 +1086,10 @@ class CampaignView:
                 self.scen_loading = False                     # a request still out is dropped (scen_req)
             self._render_side()
             return
+        mark = closest(ev, "[data-ev-mark]")
+        if mark:
+            spawn(self._mark(attr(mark, "data-ev-id"), attr(mark, "data-ev-mark")), "change an event")
+            return
         if closest(ev, "[data-scen-secrets]"):
             self.scen, self.scen_secrets, self.scen_loading = {}, True, False
             self._render_side()
@@ -1194,7 +1240,10 @@ class CampaignView:
     async def _new_scene(self) -> None:
         body = by_id("cg-side-body")
         present = [attr(b, "data-present") for b in body.querySelectorAll("[data-present]") if b.checked]
-        r = await Campaigns().scene(self.cid, str(by_id("cg-place").value), str(by_id("cg-date").value), present)
+        on = str(by_id("cg-on").value).strip() if by_id("cg-on") else ""
+        if on == (self.data["state"].get("on") or ""):     # unchanged: the time's own words may name the day
+            on = ""
+        r = await Campaigns().scene(self.cid, str(by_id("cg-place").value), str(by_id("cg-date").value), present, on)
         if failed(r, "start a new scene"):
             return
         self._pick("")                                     # a new scene: who it is to is worked out again

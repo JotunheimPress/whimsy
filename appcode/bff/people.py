@@ -16,7 +16,7 @@ PRESET_FIELDS = ("name", "description", "character_id", "persona_id", "scenario_
                  "power_dynamic", "social_acceptance", "affection", "trust", "attraction",
                  "tension", "emotional_intimacy", "physical_willingness",
                  "world_id", "start_date", "start_location", "cast", "members", "story",
-                 "starts_on", "rules", "narrator_guidance", "leaves_out")
+                 "starts_on", "rules", "narrator_guidance", "leaves_out", "timeline")
 
 
 @backend_for_frontend
@@ -246,6 +246,10 @@ class People:
                 data["starts_on"] = catalog.iso_day(data["starts_on"])
             except ValueError:
                 return {"ok": False, "field": "starts_on", "error": "the day it starts on should be like 1912-04-14"}
+            try:
+                data["timeline"] = catalog.clean_timeline(data["timeline"])
+            except ValueError as exc:
+                return {"ok": False, "field": "timeline", "error": str(exc)}
             # Who is in the story isn't left out of it.
             data["leaves_out"] = [x for x in dict.fromkeys(data.get("leaves_out") or [])
                                   if isinstance(x, str) and x and x not in data["members"]]

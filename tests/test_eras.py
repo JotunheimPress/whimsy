@@ -38,11 +38,12 @@ def test_a_world_builds_on_a_setting_and_both_survive_a_save(cur, narrative_engi
     stored = narrative_engine.store("worlds", cur.project)
     assert stored[s["id"]]["kind"] == "setting" and stored[w["id"]]["builds_on"] == s["id"]
     assert (stored[w["id"]]["starts"], stored[w["id"]]["ends"]) == ("1912-04-10", "1912-04-15")
-    stored[w["id"]]["timeline"] = [{"id": "e", "name": "The bell"}]                    # what this page doesn't edit
+    bell = {"id": "e", "name": "The bell", "on": "1912-04-12", "until": "", "enabled": False}
+    stored[w["id"]]["timeline"] = [bell]                    # what this page doesn't edit
     assert _save(camps, w["id"], name="Drowned")["ok"]                                 # an editor that doesn't send them
     kept = stored[w["id"]]
     assert (kept["name"], kept["builds_on"], kept["starts"], kept["timeline"]) == (
-        "Drowned", s["id"], "1912-04-10", [{"id": "e", "name": "The bell"}])
+        "Drowned", s["id"], "1912-04-10", [bell])
     got = run(camps.worlds())
     assert got["eras"] is True and {x["name"]: x["kind"] for x in got["worlds"]} == {
         "The Coast": "setting", "Drowned": "world"}

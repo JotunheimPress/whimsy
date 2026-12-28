@@ -233,6 +233,34 @@ class Campaigns:
         return {"ok": True, "mode": r.get("mode") or "off", "told": r.get("told") or [],
                 "complete": r.get("complete") or []}
 
+    async def timeline(self, campaign_id: str) -> dict:
+        """What the player's character knows of the era's events, for the Timeline tab (WORLD_ERAS_PLAN.md S-4).
+        That there are others is never asked for."""
+        from services import campaign_view
+
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        try:
+            r = await campaign_view.ne(cur).campaign_timeline(campaign_id or "")
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        return {"ok": True, "on": r.get("on") or "", "events": r.get("events") or [], "coming": r.get("coming") or []}
+
+    async def mark_event(self, campaign_id: str, event_id: str, status: str = "", note: str = "") -> dict:
+        """What became of an event whose day has passed: "changed" (with how), "prevented", or "" for as written."""
+        from services import campaign_view
+
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        try:
+            r = await campaign_view.ne(cur).mark_event(campaign_id or "", event_id or "",
+                                                       {"status": status or "", "note": (note or "").strip()})
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        return {"ok": True, "event": r.get("event") or {}, "revision": r.get("revision")}
+
     async def open(self, campaign_id: str) -> dict:
         """The campaign as the player sees it, plus what its screen shows around the story: portraits, the
         secrets the player has found out (narrative_engine's cast export, the player's view), the checkpoints,
@@ -331,7 +359,8 @@ class Campaigns:
         return {"ok": True, **r}
 
     async def scene(self, campaign_id: str, location: str | None = None, date: str | None = None,
-                    present: list | None = None) -> dict:
+                    present: list | None = None, on: str | None = None) -> dict:
+        """`on`: the new scene's day (ISO), in a world with dates; None leaves it to `date`'s words."""
         from services import campaign_view
 
         cur = await self._cur()
@@ -339,7 +368,8 @@ class Campaigns:
             return SIGNED_OUT
         try:
             r = await campaign_view.ne(cur).change_scene(campaign_id or "", {
-                "location": location, "date": date, "present": [str(x) for x in present or []]})
+                "location": location, "date": date, "present": [str(x) for x in present or []],
+                **({"on": on} if on else {})})
         except Exception as exc:  # noqa: BLE001
             return _failed(exc)
         return {"ok": True, **r}
@@ -437,7 +467,7 @@ class Campaigns:
             return {"ok": False, "error": "not signed in", "signed_out": True}
         try:
             characters, eras = await cards.names(cur), await campaign_view.has_eras(cur)
-            worlds = await catalog.worlds(cur)
+            worlds, personas = await catalog.worlds(cur), await catalog.personas(cur)
             scenarios: dict[str, list] = {}
             for sc in await catalog.presets(cur):
                 if sc.world_id:
@@ -449,7 +479,7 @@ class Campaigns:
         # `scenarios`: each world's scenario names, so the page can say what to delete first (D-10). `eras`: whether
         # this narrative_engine has settings (WORLD_ERAS_PLAN.md S-2).
         return {"ok": True, "worlds": [{**w.model_dump(), "scenarios": scenarios.get(w.id, [])} for w in worlds],
-                "characters": characters, "eras": eras}
+                "characters": characters, "personas": [{"id": p.id, "name": p.name} for p in personas], "eras": eras}
 
     async def save_world(self, world_id: str, fields: dict) -> dict:
         """Create (no id) or update a world from the editor's fields. Fields the editor
@@ -471,7 +501,7 @@ class Campaigns:
             base = catalog.world_from_ne(stored) if stored is not None else World()
             data = base.model_dump()
             for key in ("name", "description", "rules", "narrator_guidance", "relationship_mode", "cast", "lore",
-                        "kind", "builds_on", "starts", "ends"):
+                        "kind", "builds_on", "starts", "ends", "timeline"):
                 if key in (fields or {}):
                     data[key] = fields[key]
             if not str(data.get("name") or "").strip():
@@ -481,6 +511,10 @@ class Campaigns:
                     data[key] = catalog.iso_day(data[key])
                 except ValueError:
                     return {"ok": False, "field": key, "error": f"the day it {key} should be like 1912-04-14"}
+            try:
+                data["timeline"] = catalog.clean_timeline(data["timeline"])
+            except ValueError as exc:
+                return {"ok": False, "field": "timeline", "error": str(exc)}
             try:
                 world = catalog.clean_world(World(**data))
             except ValidationError as exc:

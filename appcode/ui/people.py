@@ -518,6 +518,12 @@ class PresetEditor:
         self.modal.listeners.on(panel, "change", self._on_member)
         if panel.querySelector("#pr-world"):
             self._show_leave(set(self.p.get("leaves_out") or []))
+        box = panel.querySelector("#pr-timeline")
+        if box:
+            from ui.timeline import TimelineEditor
+            self.timeline = TimelineEditor(box, self.p.get("timeline"), [(x["id"], x["name"]) for x in
+                                           [*(view.data.get("personas") or []), *(view.data.get("characters") or [])]],
+                                           lambda: self._picked_world().get("events") or [])
 
     def _on_member(self, ev) -> None:
         """At the start implies in the storyline; leaving the storyline leaves the start. Who is in the story isn't
@@ -592,7 +598,9 @@ class PresetEditor:
                 f'how its world works.">{esc(self.p.get("rules") or "")}</textarea></label>'
                 '<label>How to narrate it<textarea id="pr-guide" rows="2" placeholder="Slow and quiet; let silences sit.">'
                 f'{esc(self.p.get("narrator_guidance") or "")}</textarea></label>'
-                '<details class="pt-access" id="pr-leave"><summary></summary><div id="pr-leave-list"></div></details>')
+                '<details class="pt-access" id="pr-leave"><summary></summary><div id="pr-leave-list"></div></details>'
+                '<h3 class="pt-sub">This story\'s events <small>beside its world\'s timeline, each on its day</small></h3>'
+                '<div id="pr-timeline"></div>')
 
     def _picked_world(self) -> dict:
         wid = str(self.modal.panel.querySelector("#pr-world").value)
@@ -667,6 +675,9 @@ class PresetEditor:
             self.modal.panel.querySelector(f'[data-out="{key}"]').textContent = str(ev.target.value)
 
     def _on_click(self, ev) -> None:
+        if closest(ev, "#pr-timeline") and self.timeline.click(ev.target):
+            ev.preventDefault()
+            return
         if closest(ev, "[data-add-open]"):
             ev.preventDefault()
             box = self.modal.panel.querySelector("#pr-opening")
@@ -729,7 +740,7 @@ class PresetEditor:
             fields.update({"starts_on": str(panel.querySelector("#pr-starts-on").value).strip(),
                            "rules": str(panel.querySelector("#pr-rules").value).strip(),
                            "narrator_guidance": str(panel.querySelector("#pr-guide").value).strip(),
-                           "leaves_out": self._left_out()})
+                           "leaves_out": self._left_out(), "timeline": self.timeline.value()})
         if panel.querySelector("#pr-st-need"):
             fields.update({"story": {k: str(panel.querySelector(f"#pr-st-{k}").value).strip()
                                      for k in ("question", "want", "need")}})

@@ -175,6 +175,18 @@ html, body { background: var(--bg); color: var(--txt); overflow: clip; height: 1
 .pt-section-h span { color: var(--mut); font-size: 13px; }
 @media (min-width: 761px) { .pt-form-actions.pt-wrap { flex-wrap: wrap; overflow: visible; } }
 .pt-world-fields[open] > :not(summary) { margin-top: 12px; }
+.pt-ctabs:has([data-tab="timeline"]:not([hidden])) .pt-ctab { flex: 1 1 auto; font-size: 10.5px; padding-left: 1px; padding-right: 1px; letter-spacing: -.01em; }
+.pt-evs { display: grid; gap: 6px; margin-bottom: 8px; }
+.pt-ev { display: flex; gap: 12px; align-items: baseline; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--bg2); color: var(--txt); text-align: left; cursor: pointer; font: inherit; }
+.pt-ev:hover { border-color: var(--accLine); }
+.pt-ev-day { color: var(--mut); font-size: 12.5px; white-space: nowrap; }
+.pt-ev-name { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+.pt-ev-told { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.pt-ev-told small { color: var(--mut); }
+.pt-ev-told p { margin: 4px 0 6px; }
+.pt-ev-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 700px) { .pt-ev { flex-direction: column; gap: 2px; } }
 .pt-eras { margin: 8px 0 18px 26px; padding-left: 14px; border-left: 2px solid var(--line); display: grid; gap: 8px; justify-items: stretch; }
 .pt-eras > .pt-btn { justify-self: start; }
 @media (max-width: 700px) { .pt-eras { margin-left: 8px; padding-left: 10px; } }

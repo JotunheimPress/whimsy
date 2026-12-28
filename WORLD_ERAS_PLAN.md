@@ -62,7 +62,7 @@ None.
 - Ticket: #10
 - Done 2026-12-28: `tests/test_people_ne.py` → 16 passed; whole suite → 522 passed, 1 skipped; in a browser each field came back after a save and a reload.
 
-### [ ] S-4: timelines are edited and followed
+### [x] S-4: timelines are edited and followed
 - Files: `appcode/ui/timeline.py` (new), `appcode/ui/worlds.py`, `appcode/ui/people.py`, `appcode/ui/campaign.py`,
   `appcode/bff/campaigns.py`, `services/ne_client.py`, `tests/test_timeline.py` (new).
 - Values: an editor row has name, date, optional end, what happens, who knows beforehand, who knows after, and what it
@@ -72,6 +72,7 @@ None.
 - Check: tests; in a browser, no coming event the character doesn't know of is in any answer the playthrough's page gets.
 - Needs: S-3, narrative_engine S-4 and S-6
 - Ticket: #11
+- Done 2026-12-28: `tests/test_timeline.py` → 9 passed; whole suite → 531 passed, 1 skipped; in a browser on a real narrative_engine, a coming event the character doesn't know of was in none of the 7 answers the playthrough's page got, and appeared once its day had passed; a timeline of 200 events opened in 0.03 s.
 
 ### [ ] S-5: a playthrough can be moved
 - Files: `appcode/ui/campaign.py`, `appcode/bff/campaigns.py`, `services/ne_client.py`, `tests/test_campaigns_ne.py`.
@@ -114,3 +115,8 @@ None.
 - **D-10: Create's AI reads a world with its setting in it** (`catalog.world_whole`), so a story it writes fits both. (S-2)
 - **D-11: Someone in the story can't also be left out of it:** ticking one unticks the other, and the save drops them from
   the list. (S-3)
+- **D-12: Only the open event has a form.** The rest are one line each, so a timeline of 200 opens at once. (S-4)
+- **D-13: The Timeline tab shows only in a world with dates,** and asks narrative_engine for the player's view alone: what
+  has happened and what the character was told of (its D-29). "As it was written" takes a mark back. (S-4)
+- **D-14: The scene form sends its day only when it was changed,** so "the next morning" typed as the time still moves the
+  day by itself. (S-4)
