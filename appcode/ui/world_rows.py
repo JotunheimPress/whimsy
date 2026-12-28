@@ -31,3 +31,25 @@ def dates(w: dict) -> str:
     """"1912-04-10 to 1912-04-15", or what there is of it."""
     a, b = w.get("starts") or "", w.get("ends") or ""
     return f"{a} to {b}" if a and b else f"from {a}" if a else f"until {b}" if b else ""
+
+
+def tree(data: dict) -> list:
+    """The page (CLEAR_START_PLAN.md S-4): `[{id, name, about, eras: [{id, name, about, cast, campaigns}]}]`. A world
+    that stands alone is a World with one era, both under its own name, and its `id` is "" (D-13): there is no World
+    to edit yet. A campaign is `{name, go, href}`."""
+    names = {c["id"]: c["name"] for c in data.get("characters") or []}
+
+    def era(w: dict) -> dict:
+        return {"id": w["id"], "name": w["name"], "about": " · ".join(x for x in (dates(w), w.get("description") or "") if x),
+                "cast": [names[c] for c in w.get("cast") or [] if c in names],
+                "campaigns": [{"name": c["name"], "go": "Continue" if c.get("latest") else "Play",
+                               "href": f"#/campaign/{c['latest']}" if c.get("latest") else f"#/campaigns/start/{c['id']}"}
+                              for c in w.get("campaigns") or []]}
+    out = []
+    for setting, eras in by_setting(data.get("worlds") or []):
+        if setting is not None:
+            out.append({"id": setting["id"], "name": setting["name"], "about": setting.get("description") or "",
+                        "eras": [era(w) for w in eras]})
+        else:
+            out += [{"id": "", "name": w["name"], "about": "", "eras": [era(w)]} for w in eras]
+    return sorted(out, key=lambda w: w["name"].lower())

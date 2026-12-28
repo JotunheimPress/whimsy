@@ -7,7 +7,9 @@
 Writes to the library and talks to KoboldCPP: it starts chats, sends messages, takes
 swipes, edits and deletes messages, and switches the theme to Ember and back. Run it
 against a scratch library (WHIMSY_DATA_DIR), never your real one — it signs in as a
-real account. WHIMSY_SMOKE=hub runs only the Hub's steps (hub+: those, then the rest), which need narrative_engine and npc_maker with HUB_SOURCES
+real account. WHIMSY_SMOKE=pages,cast runs only those parts (see PARTS), so
+parts can run side by side, each on its own scratch server ("people" changes the password and back). WHIMSY_SMOKE=hub is
+the Hub's steps (hub+: those, then the rest), which need narrative_engine and npc_maker with HUB_SOURCES
 naming "Halo" at a folder from `python -m tests.seed_hub DIR`, and WHIMSY_NPC_MAKER=on. Needs KoboldCPP up (WHIMSY_SKIP_CHAT=1 skips the chat steps).
 
 Sign-in is jp-auth's (WHIMSY_SERVICES_PLAN.md S-3): run it against the fake one,
@@ -27,7 +29,13 @@ USER = os.environ["WHIMSY_USER"]
 PASS = os.environ["WHIMSY_PASS"]
 CHROME = os.path.expanduser(os.environ.get("CHROME", ""))
 SHOTS = Path(sys.argv[1] if len(sys.argv) > 1 else "tests/shots")
-ROUTES = ["discover", "create", "chats", "personas", "presets", "hub", "settings"]
+PARTS = ("pages", "cast", "studio", "people", "campaigns", "settings")       # what runs without WHIMSY_SMOKE
+if os.environ.get("WHIMSY_SMOKE"):
+    PARTS = tuple(p for w in os.environ["WHIMSY_SMOKE"].split(",") for p in (("hub", *PARTS) if w == "hub+" else (w,)))
+# Each address and the part of the menu it lights up (ui/menu.py), "" for none.
+ROUTES = {"play": "play", "worlds": "worlds", "campaigns": "worlds", "packs": "worlds", "hub": "worlds", "discover": "people",
+          "personas": "people", "create": "people", "chats": "chats", "relationships": "chats", "create-ai": "",
+          "settings": "settings", "help": "help"}
 
 
 def _idle(page, timeout=180_000):
@@ -315,7 +323,7 @@ def phase5_steps(page) -> None:
     # chat memory + relationship context, in the first roleplay chat in the list
     page.evaluate("location.hash = '#/chats'")
     page.wait_for_selector(".pt-crow:not(:has(.pt-tag))", timeout=20_000)
-    page.locator(".pt-crow:has-text('Iris')").first.click()
+    page.locator(".pt-crow:not(:has(.pt-tag))").first.click()
     page.wait_for_selector("#ch-msgs .pt-msg", timeout=20_000)
     page.click('[data-menu="head"]')
     page.click(".wapyt-cmenu-item:has-text('Memory')")
@@ -375,67 +383,70 @@ def cast_search_steps(page) -> None:
                            timeout=10_000)
 
 
-def _save_pack(page, name: str):
-    """Make the pack; the download lands beside the screenshots."""
+def adventure_steps(page) -> None:
+    """A campaign written in Smoke World is made into a pack without a persona, exported, and imported again: a copy of the
+    world and the campaign, ending in the wizard. Deletes the copies and the campaign."""
+    page.evaluate("location.hash = '#/worlds'")
+    page.wait_for_selector(".pt-era:has(h3:text-is('Smoke World')) [data-camp-in]", timeout=20_000)
+    era = page.get_attribute(".pt-era:has(h3:text-is('Smoke World')) [data-camp-in]", "data-camp-in")
+    page.evaluate(f"location.hash = '#/presets/new/{era}'")
+    page.wait_for_selector("#pr-name", timeout=20_000)
+    page.fill("#pr-name", "Smoke Adventure")
+    page.click(".pt-modal [data-save]")
+    card = ".pt-crow:has-text('Smoke Adventure')"
+    page.evaluate("location.hash = '#/presets'")
+    page.click(card, timeout=20_000)
+    page.click("[data-pack]", timeout=10_000)
+    page.wait_for_selector("#pk-name", timeout=10_000)
+    page.fill("#pk-about", "Made by the smoke test.")
+    page.click(".pt-modal:has(#pk-name) [data-save]")
+    page.wait_for_selector("[data-export]:visible", timeout=10_000)
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(SHOTS / "adventure-share.png"))
     with page.expect_download(timeout=30_000) as dl:
-        page.click("[data-make]")
-    path = SHOTS / name
+        page.click(".pt-modal:has(#pk-name) [data-export]")
+    path = SHOTS / "smoke-adventure.zip"
     dl.value.save_as(str(path))
-    assert dl.value.suggested_filename == "Smoke-Campaign.whimsy-adventure.zip", dl.value.suggested_filename
-    page.wait_for_selector("[data-make]", state="detached", timeout=10_000)
-    return path
+    assert dl.value.suggested_filename.endswith(".whimsy-adventure.zip"), dl.value.suggested_filename
+    page.wait_for_selector("#pk-name", state="detached", timeout=10_000)
+    page.click(".pt-modal [data-close] >> nth=0")
 
-
-def _take_pack(page, path, expect: str) -> None:
-    page.evaluate("location.hash = '#/campaigns'")
+    page.evaluate("location.hash = '#/packs'")
     page.wait_for_selector("#cp-adv-file", state="attached", timeout=20_000)
     page.set_input_files("#cp-adv-file", str(path))
     page.wait_for_selector(".wapyt-msg-overlay", timeout=20_000)
-    assert expect in page.inner_text(".wapyt-msg-overlay"), page.inner_text(".wapyt-msg-overlay")
+    shown = page.inner_text(".wapyt-msg-overlay")
+    assert "World: Smoke World" in shown and "you choose who you play next" in shown, shown
     page.wait_for_timeout(500)                        # let the fade-in finish
-    page.screenshot(path=str(SHOTS / f"adventure-import-{path.stem.split('.')[0]}.png"))
+    page.screenshot(path=str(SHOTS / "adventure-import.png"))
     _confirm(page, "Add to my library")
-
-
-def adventure_steps(page) -> None:
-    """Adventure packs: both kinds out of the open campaign (Saves tab) and back in as copies."""
-    here = page.evaluate("location.hash")
-    page.click("[data-adventure]")
-    page.wait_for_selector("#ad-fresh", timeout=10_000)
-    assert page.is_checked("#ad-fresh") and not page.is_checked("#ad-persona")
-    page.wait_for_timeout(500)
-    page.screenshot(path=str(SHOTS / "adventure-share.png"))
-    page.check("#ad-continue")
-    assert page.is_checked("#ad-persona") and page.is_disabled("#ad-persona") and not page.is_visible("#ad-cast")
-    page.check("#ad-fresh")
-    assert not page.is_checked("#ad-persona") and page.is_enabled("#ad-persona") and page.is_visible("#ad-cast")
-    fresh = _save_pack(page, "fresh.zip")
-    page.click("[data-adventure]")
-    page.wait_for_selector("#ad-continue", timeout=10_000)
-    page.check("#ad-continue")
-    going_on = _save_pack(page, "continue.zip")
-
-    _take_pack(page, fresh, "you choose who to play")
-    page.wait_for_selector("#cw-world", timeout=20_000)   # the wizard, on the new world
-    assert "Smoke World (2)" in page.inner_text("#cw-world option:checked")
-    assert page.inner_text("#cw-scen option:checked") == "Smoke Campaign"
-    page.click(".pt-modal [data-close]")
-    _take_pack(page, going_on, "Continues the story")
-    page.wait_for_function(f"location.hash.startsWith('#/campaign/') && location.hash !== '{here}'", timeout=20_000)
-    page.wait_for_selector("#cg-side-body .pt-mrow", timeout=20_000)
-    page.evaluate("location.hash = '#/campaigns'")
-    page.wait_for_selector(".pt-crow:has-text('Smoke Campaign (2)') [data-del]", timeout=20_000)
-    for _ in range(2):
-        page.click(".pt-crow:has-text('Smoke Campaign (2)') [data-del]")
-    page.wait_for_selector(".pt-crow:has-text('Smoke Campaign (2)')", state="detached", timeout=10_000)
-    for name in ("Smoke World (2)", "Smoke World (3)"):
-        page.evaluate("location.hash = '#/worlds'")
-        page.wait_for_selector(f".pt-crow:has-text('{name}')", timeout=20_000)
-        page.click(f".pt-crow:has-text('{name}')")
-        page.wait_for_selector("[data-delete]", timeout=10_000)
-        page.click("[data-delete]")
+    page.wait_for_selector("#cw-world", timeout=30_000)   # the wizard, on the new world
+    copy = page.inner_text("#cw-world option:checked").rsplit(" (", 1)[0]
+    assert copy.startswith("Smoke World") and "Smoke Adventure" in page.inner_text("#cw-scen option:checked"), copy
+    page.click(".pt-modal [data-close] >> nth=0")
+    page.evaluate("location.hash = '#/worlds'")
+    page.wait_for_selector(".pt-era h3:text('Smoke World') >> nth=1", timeout=20_000)
+    for _ in range(2):                                    # an era with a campaign can't be deleted
+        page.evaluate("location.hash = '#/presets'")
+        page.wait_for_selector(card, timeout=20_000)
+        n = page.locator(card).count()
+        page.locator(card).first.click()
+        page.click(".pt-modal [data-delete]")
         _confirm(page, "Delete")
-        page.wait_for_selector(f".pt-crow:has-text('{name}')", state="detached", timeout=10_000)
+        page.wait_for_function(f"[...document.querySelectorAll('.pt-crow')].filter(c => c.innerText.includes('Smoke Adventure')).length === {n - 1}",
+                               timeout=10_000)
+    _delete_era(page, copy)
+
+
+def _delete_era(page, name: str) -> None:
+    era = f".pt-era:has(h3:text-is('{name}'))"
+    page.evaluate("location.hash = '#/worlds'")
+    page.wait_for_selector(era, timeout=20_000)
+    page.click(f"{era} >> .pt-era-h >> [data-edit]")
+    page.wait_for_selector(".pt-modal [data-delete]", timeout=10_000)
+    page.click(".pt-modal [data-delete]")
+    _confirm(page, "Delete")
+    page.wait_for_selector(era, state="detached", timeout=10_000)
 
 
 def to_picker_steps(page) -> None:
@@ -493,7 +504,7 @@ def campaign_steps(page) -> None:
     page.locator('[data-wl="content"]').last.fill("The harbour bell rings for the drowned.")
     page.locator('[data-wl="visibility"]').last.select_option("narrator")
     page.click("[data-save]")
-    page.wait_for_selector(".pt-crow:has-text('Smoke World')", timeout=10_000)
+    page.wait_for_selector(".pt-era:has(h3:text-is('Smoke World'))", timeout=10_000)
     page.screenshot(path=str(SHOTS / "worlds.png"))
     page.evaluate("location.hash = '#/campaigns'")
     page.wait_for_selector("[data-new]", timeout=20_000)
@@ -505,7 +516,7 @@ def campaign_steps(page) -> None:
     page.wait_for_function("location.hash.startsWith('#/campaign/')", timeout=20_000)
     page.wait_for_selector("#cg-side-body .pt-mrow", timeout=20_000)
     page.screenshot(path=str(SHOTS / "campaign.png"))
-    for tab, ready in (("scene", "#cg-place"), ("scenario", ".pt-dim:has-text('no scenario')"),
+    for tab, ready in (("scene", "#cg-place"), ("scenario", ".pt-dim:has-text('with no campaign')"),
                        ("saves", "#cg-pin"), ("debug", ".pt-dtable"), ("cast", ".pt-mrow")):
         page.click(f'[data-tab="{tab}"]')
         page.wait_for_selector(f"#cg-side-body {ready}", timeout=20_000)
@@ -533,13 +544,42 @@ def campaign_steps(page) -> None:
     page.click(".pt-crow:has-text('Smoke Campaign') [data-del]")
     page.click(".pt-crow:has-text('Smoke Campaign') [data-del]")
     page.wait_for_selector(".pt-crow:has-text('Smoke Campaign')", state="detached", timeout=10_000)
-    page.evaluate("location.hash = '#/worlds'")
-    page.wait_for_selector(".pt-crow:has-text('Smoke World')", timeout=20_000)
-    page.click(".pt-crow:has-text('Smoke World')")
-    page.wait_for_selector("[data-delete]", timeout=10_000)
-    page.click("[data-delete]")
+    _delete_era(page, "Smoke World")
+
+
+def setup_steps(page) -> None:
+    """Home, and a story set up step by step (CLEAR_START_PLAN.md S-8) up to its last step, typed by hand; then the draft
+    is thrown away. Nothing is started, and no model is called."""
+    page.evaluate("location.hash = '#/play'")
+    page.wait_for_selector("#pt-view a[href='#/new-story']", timeout=20_000)
+    assert page.locator("#pt-view .pt-card").count() == 0, "no character cards on the first screen"
+    page.click("#pt-view a[href='#/new-story'] >> nth=0")
+    steps = (("world", {"world_name": "Smoke Harbor", "world_about": "A port that is only a test."}),
+             ("era", {"era_name": "Smoke Autumn", "era_about": "The last ferries run."}),
+             ("cast", {"p0-name": "Tess Ward", "p0-about": "A ferry pilot. Dry and patient"}),
+             ("you", {"you_name": "Smoke Player"}), ("beginning", {"opening": "You stand on the pier."}))
+    for step, fields in steps:
+        for key, text in fields.items():
+            page.wait_for_selector(f"#ns-{key}", timeout=20_000)
+            page.fill(f"#ns-{key}", text)
+        page.wait_for_timeout(400)
+        page.screenshot(path=str(SHOTS / f"setup-{step}.png"))
+        if step != "beginning":
+            page.click("[data-next]")
+    assert "Tess Ward" in page.inner_text("#ns-sofar")
+    assert page.is_visible("[data-play]") and "Still needed" not in page.inner_text("#ns-notes"), page.inner_text("#ns-notes")
+    here = page.evaluate("location.hash")
+    page.click("[data-later]")
+    draft = ".pt-play-rows :text('Smoke Harbor')"
+    page.wait_for_selector(draft, timeout=20_000)
+    page.screenshot(path=str(SHOTS / "play-draft.png"))
+    page.evaluate(f"location.hash = '{here}'")
+    page.wait_for_selector("[data-drop]", timeout=20_000)
+    page.click("[data-drop]")
     _confirm(page, "Delete")
-    page.wait_for_selector(".pt-crow:has-text('Smoke World')", state="detached", timeout=10_000)
+    page.wait_for_function("location.hash === '#/play'", timeout=20_000)
+    page.wait_for_timeout(800)
+    assert page.locator(draft).count() == 0, "the draft is gone"
 
 
 def _default_style(page) -> str:
@@ -631,7 +671,7 @@ def share_steps(page) -> None:
         page.wait_for_selector("#wd-list [data-edit]", timeout=20_000)
 
     def row(name):
-        return page.locator(f"#wd-list [data-edit]:has(.pt-crow-name:text('{name}'))").first
+        return page.locator(f".pt-world-h:has(h2:text('{name}')) [data-edit], .pt-era-h:has(h3:text('{name}')) [data-edit]").first
 
     def save():
         page.click(".pt-modal [data-save]")
@@ -725,6 +765,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME or None)
         page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.set_default_timeout(15_000)
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         page.on("pageerror", lambda e: errors.append(f"pageerror {e}"))
 
@@ -756,7 +797,7 @@ def run_steps(browser, page, errors: list) -> None:
         page.fill("input[name=email]", USER)
         page.fill("input[name=password]", PASS)
         page.keyboard.press("Enter")
-        page.wait_for_selector(".pt-citem, .pt-empty-side", timeout=120_000)
+        page.wait_for_selector("#pt-persona-name", state="attached", timeout=120_000)
         page.wait_for_timeout(1500)
         original = page.evaluate("document.documentElement.getAttribute('data-ptheme')")
         if page.inner_text("#pt-persona-name") == "No persona":
@@ -772,19 +813,47 @@ def run_steps(browser, page, errors: list) -> None:
             page.wait_for_function("document.querySelector('#pt-persona-name').textContent === 'Smoke User'",
                                    timeout=10_000)
 
-        if os.environ.get("WHIMSY_SMOKE") in ("hub", "hub+"):        # with a folder from tests/seed_hub.py
+        if "hub" in PARTS:                                 # with a folder from tests/seed_hub.py
             hub_steps(page)
             share_steps(page)
-            if os.environ["WHIMSY_SMOKE"] == "hub":
-                return
+        if "pages" in PARTS:
+            pages_steps(page)
+        if "cast" in PARTS:
+            cast_steps(browser, page, errors)
+        if "studio" in PARTS:
+            studio_steps(page)
+        if "people" in PARTS:
+            phase5_steps(page)
+        if "campaigns" in PARTS:
+            campaign_steps(page)
+        if "settings" in PARTS:
+            settings_steps(page)
+            switchover_steps(page)
+            page.click("[data-theme=ember]")
+            page.wait_for_timeout(800)
+            assert page.evaluate("document.documentElement.getAttribute('data-ptheme')") == "ember"
+            page.screenshot(path=str(SHOTS / "theme-ember.png"))
+            page.click(f"[data-theme={original}]")
+            page.wait_for_timeout(500)
 
-        for route in ROUTES:
+
+def pages_steps(page) -> None:
+    """Every page in the menu, and the guided setup."""
+    if True:
+        for route, tile in ROUTES.items():
             page.evaluate(f"location.hash = '#/{route}'")
             page.wait_for_timeout(700)
-            assert page.locator(f".pt-tile.on[data-tile={route}]").count() == 1, route
+            on = page.eval_on_selector_all(".pt-tile.on", "els => els.map(e => e.dataset.tile)")
+            assert on == ([tile] if tile else []), (route, on)
             page.screenshot(path=str(SHOTS / f"{route}.png"))
 
-        # --- Phase 2: Discover, profile, scenario, start chat -------------------
+        setup_steps(page)
+
+
+def cast_steps(browser, page, errors: list) -> None:
+    """The Cast page, a profile, a chat started from it, the persona menu, and the same on a phone."""
+    if True:
+        # --- Phase 2: the Cast page, profile, scenario, start chat -------------------
         page.evaluate("location.hash = '#/discover'")
         page.wait_for_selector(".pt-card", timeout=15_000)
         page.screenshot(path=str(SHOTS / "discover-grid.png"), full_page=True)
@@ -830,19 +899,6 @@ def run_steps(browser, page, errors: list) -> None:
 
         if not os.environ.get("WHIMSY_SKIP_CHAT"):
             chat_steps(page)
-        studio_steps(page)
-        phase5_steps(page)
-        campaign_steps(page)
-        settings_steps(page)
-        switchover_steps(page)
-
-        page.click("[data-theme=ember]")
-        page.wait_for_timeout(800)
-        assert page.evaluate("document.documentElement.getAttribute('data-ptheme')") == "ember"
-        page.screenshot(path=str(SHOTS / "theme-ember.png"))
-        page.click(f"[data-theme={original}]")
-        page.wait_for_timeout(500)
-
         page.click("#pt-persona")
         page.wait_for_timeout(400)
         page.screenshot(path=str(SHOTS / "persona-menu.png"))
@@ -852,7 +908,7 @@ def run_steps(browser, page, errors: list) -> None:
                                   storage_state=page.context.storage_state())
         mobile.on("console", lambda m: errors.append(f"[mobile] {m.text}") if m.type == "error" else None)
         mobile.goto(f"{URL}/whimsy/#/discover")
-        mobile.wait_for_selector(".pt-citem, .pt-empty-side", timeout=120_000)
+        mobile.wait_for_selector("#pt-persona-name", state="attached", timeout=120_000)
         mobile.wait_for_timeout(1000)
         mobile.screenshot(path=str(SHOTS / "mobile.png"))
         mobile.goto(f"{URL}/whimsy/#/character/{first_id}")

@@ -171,7 +171,7 @@ CHARACTER = creator.register(creator.Kind(
         creator.Aspect(key="age", label="Age", required=False, hint="An age or a range; free text.", max_chars=60),
         creator.Aspect(key="background", label="Background", required=False, hint="Where they come from and what shaped them.", max_chars=800),
         creator.Aspect(key="secrets", label="Secrets", shape="list", required=False, max_items=4, max_chars=300,
-                       hint="Things they hide. Only they (and the narrator) will know these in a playthrough."),
+                       hint="Things they hide. Only they (and the narrator) will know these in a story."),
         creator.Aspect(key="people", label="People they know", shape="list", required=False, max_items=8, max_chars=200,
                        hint="Others in their life, one per line as: Name - relation - how they feel about them."),
         creator.Aspect(key="agency", label="How they act", shape="choice", required=False, choices=list(AGENCY),
@@ -382,13 +382,13 @@ async def _import_world(files, cur) -> Dict[str, Any]:
 
 WORLD = creator.register(creator.Kind(
     name="world", label="a world",
-    intro=("Let's build a world for your campaigns. If you have notes, setting documents or a wiki page, add them "
+    intro=("Let's build a world for your campaigns. If you have notes, documents or a wiki page, add them "
            "and I'll use what they say; I'll ask about the rest. For each fact we'll settle who may know it."),
-    extra_rules=("This is a setting for role-play campaigns: keep things concrete and playable. For facts, say who "
+    extra_rules=("This is a world for role-play campaigns: keep things concrete and playable. For facts, say who "
                  "knows them: everyone, only some characters, the family, the narrator alone, or nobody until "
                  "found."),
     aspects=[
-        creator.Aspect(key="name", label="Name", hint="What the world (or the setting) is called.", max_chars=120),
+        creator.Aspect(key="name", label="Name", hint="What the world is called.", max_chars=120),
         creator.Aspect(key="premise", label="Premise", hint="The world in two or three sentences: where, when, what's going on.", max_chars=800),
         creator.Aspect(key="tone", label="Genre and tone", hint="Cosy, grim, comic, wondrous, epic…, and the genre.", max_chars=200),
         creator.Aspect(key="rules", label="How it works", shape="list", max_items=8, max_chars=300,
@@ -410,7 +410,7 @@ WORLD = creator.register(creator.Kind(
         creator.Aspect(key="era", label="Era", required=False, max_chars=120, hint="When: a year, an age, a technology level."),
         creator.Aspect(key="relationships", label="Relationships", shape="choice", required=False,
                        choices=["In words", "With numbers too"],
-                       hint="How playthroughs track how characters feel: notes in words, or numbers as well."),
+                       hint="How a story tracks how characters feel: notes in words, or numbers as well."),
     ],
     generate=_world_pack, check=_check_world, do_import=_import_world))
 
@@ -437,7 +437,7 @@ async def _campaign_files(iv, cur) -> Dict[str, Any]:
     notes: List[str] = []
     world = await _ne(catalog.world_whole(cur, (iv.context or {}).get("world_id", "")))
     if world is None:
-        raise creator.CreatorError("the world this campaign is in isn't there any more")
+        raise creator.CreatorError("the era this campaign is in isn't there any more")
     names = {c["id"]: c["name"] for c in await _ne(card_store.names(cur))}
     by_name = {names[cid].lower(): cid for cid in world.cast if names.get(cid)}
     lore = {e.name.lower(): e.id for e in world.lore if e.name}
@@ -551,8 +551,8 @@ async def _import_campaign(files, cur) -> Dict[str, Any]:
         out = await _ne(ne.create_campaign({"world_id": ctx["world_id"], "player_id": ctx["persona_id"],
                                             "scenario_id": sid, "name": preset.name}))
     except creator.CreatorError as exc:
-        raise creator.CreatorError(f"the playthrough didn't start: {exc}. Its campaign, {preset.name}, is in "
-                                   f"Presets to start it from") from exc
+        raise creator.CreatorError(f"the story didn't start: {exc}. Its campaign, {preset.name}, is on "
+                                   f"the Campaigns page to start it from") from exc
     cid = out["campaign"]["id"]
     try:
         if not await catalog.default_id(cur):

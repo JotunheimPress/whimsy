@@ -14,7 +14,7 @@ from appcode.bff.people import People
 from appcode.bff.shell import Shell
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "appcode"))
-from ui.world_rows import by_setting, dates, inherited  # noqa: E402
+from ui.world_rows import by_setting, dates, inherited, tree  # noqa: E402
 
 
 def run(coro):
@@ -63,13 +63,13 @@ def test_what_cant_be_is_refused_in_the_screens_words(cur):
     s, w = _coast(camps)
     assert _save(camps, w["id"], starts="spring") == {
         "ok": False, "field": "starts", "error": "the day it starts should be like 1912-04-14"}
-    assert _save(camps, w["id"], ends="1912-04-01")["error"] == "this world ends before it starts"
-    assert "can only build on a setting" in _save(camps, name="X", builds_on=w["id"])["error"]
-    assert "can't become a world" in _save(camps, s["id"], kind="world")["error"]
-    assert "build on this setting: delete them first" in run(camps.delete_world(s["id"]))["error"]
+    assert _save(camps, w["id"], ends="1912-04-01")["error"] == "this era ends before it starts"
+    assert "can only build on a world" in _save(camps, name="X", builds_on=w["id"])["error"]
+    assert "can't become an era" in _save(camps, s["id"], kind="world")["error"]
+    assert "build on this world: delete them first" in run(camps.delete_world(s["id"]))["error"]
     assert run(ppl.save_preset("", {"name": "The Bell", "world_id": w["id"]}))["ok"]
     assert _save(camps, w["id"], kind="setting", builds_on="")["error"] == (
-        "a setting isn't played in, and this world has 1 campaign(s) (The Bell)")
+        "a world isn't played in, and this era has 1 campaign(s) (The Bell)")
 
 
 def test_a_setting_is_offered_nowhere_as_a_place_to_play(cur):
@@ -121,3 +121,64 @@ def test_creates_ai_knows_the_setting_too(cur):
     assert "Tides are alive." in main._world_about(whole, [])
     assert run(catalog.world(cur, w["id"])).rules == "No lamps after dark."            # what is stored stays apart
     assert run(catalog.world_whole(cur, s["id"])).name == "The Coast" and run(catalog.world_whole(cur, "none")) is None
+
+
+# --- the Worlds page as a tree, and a second era (CLEAR_START_PLAN.md S-4) ---
+def test_a_world_alone_is_a_world_with_one_era_under_its_own_name():
+    data = {"characters": [{"id": "m", "name": "Mara"}, {"id": "t", "name": "Tom"}], "worlds": [
+        {"id": "h", "name": "Lantern Harbor", "description": "Fog.", "cast": ["t", "gone", "m"],
+         "campaigns": [{"id": "s1", "name": "Arrival", "latest": "c9"}, {"id": "s2", "name": "Low tide", "latest": ""}]},
+        {"id": "a", "name": "Amber", "kind": "setting", "description": "One true city."},
+        {"id": "e2", "name": "After the war", "builds_on": "a", "starts": "1990-01-01"},
+        {"id": "e1", "name": "Where the books start", "builds_on": "a", "starts": "1970-01-01"},
+        {"id": "z", "name": "Bare", "kind": "setting"}]}
+    amber, bare, harbor = tree(data)
+    assert (harbor["id"], harbor["name"], harbor["about"]) == ("", "Lantern Harbor", "")
+    era, = harbor["eras"]
+    assert (era["id"], era["name"], era["about"], era["cast"]) == ("h", "Lantern Harbor", "Fog.", ["Tom", "Mara"])
+    assert [(c["go"], c["href"]) for c in era["campaigns"]] == [("Continue", "#/campaign/c9"), ("Play", "#/campaigns/start/s2")]
+    assert [e["name"] for e in amber["eras"]] == ["Where the books start", "After the war"]
+    assert amber["eras"][0]["cast"] == [] and amber["eras"][0]["campaigns"] == []           # an era with nobody and nothing
+    assert (bare["id"], bare["eras"]) == ("z", []) and tree({}) == []
+
+
+def test_the_page_gets_each_eras_campaigns_and_the_story_to_go_on_with(cur):
+    from tests.ne_helpers import ne_world
+    world, persona, sc, _, _ = ne_world(cur)
+    camps = Campaigns(_user=cur.claims)
+    get = lambda: next(w for w in run(camps.worlds())["worlds"] if w["id"] == world.id)["campaigns"]    # noqa: E731
+    assert get() == [{"id": sc.id, "name": sc.name, "latest": ""}]
+    run(camps.create(world.id, persona.id, sc.id))
+    last = run(camps.create(world.id, persona.id, sc.id))["id"]
+    assert get()[0]["latest"] == last
+
+
+def test_a_second_era_gives_a_world_that_stood_alone_its_world(cur):
+    from tests.ne_helpers import ne_world
+    world, _, sc, mara, tom = ne_world(cur)
+    camps = Campaigns(_user=cur.claims)
+    before = next(w for w in run(camps.worlds())["worlds"] if w["id"] == world.id)
+    assert run(camps.add_second_era(world.id, "Harbor", " ", "Later")) == {
+        "ok": False, "field": "first", "error": "give all three a name"}
+    assert len(run(camps.worlds())["worlds"]) == 1
+    assert run(camps.add_second_era(world.id, "Lantern Harbor", "The last ferries", "After the flood"))["ok"]
+    got = run(camps.worlds())
+    harbor, = tree(got)
+    assert harbor["id"] and harbor["name"] == "Lantern Harbor"
+    assert sorted(e["name"] for e in harbor["eras"]) == ["After the flood", "The last ferries"]
+    first = next(w for w in got["worlds"] if w["id"] == world.id)
+    kept = ("description", "rules", "lore", "cast", "campaigns", "narrator_guidance")
+    assert {k: first[k] for k in kept} == {k: before[k] for k in kept}                      # what was written stays with it
+    assert "already" in run(camps.add_second_era(world.id, "A", "B", "C"))["error"]
+    assert run(camps.add_second_era("none", "A", "B", "C"))["error"] == "it isn't there any more"
+
+
+def test_a_second_era_that_fails_leaves_no_empty_world(cur, narrative_engine):
+    from tests.ne_campaigns import problem
+    from tests.ne_helpers import ne_world
+    world, *_ = ne_world(cur)
+    camps = Campaigns(_user=cur.claims)
+    narrative_engine.answer = lambda req: (problem(400, "refused", "no") if req.method == "PUT"
+                                           and req.url.path.endswith(f"/worlds/{world.id}") else None)
+    assert run(camps.add_second_era(world.id, "A", "B", "C"))["ok"] is False
+    assert [w["name"] for w in run(camps.worlds())["worlds"]] == [world.name]

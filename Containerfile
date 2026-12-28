@@ -95,6 +95,8 @@ COPY services/ ./services/
 # The page (pytincture): browser code + BFF classes, and its server-side helpers.
 COPY whimsy_web/ ./whimsy_web/
 COPY appcode/ ./appcode/
+# The story a new player can play right away (services/ready_made.py).
+COPY examples/worlds/lantern_harbor/ ./examples/worlds/lantern_harbor/
 COPY --from=wapyt-wheels /wheels/browser/wapyt-99.99.99-py3-none-any.whl ./appcode/
 
 RUN mkdir -p /app/data

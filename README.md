@@ -11,8 +11,8 @@ chat scenes on the side:
 - **Chat scenes**: one-to-one with a character card, with a relationship that grows and
   long-term memory. A separate workflow, for when you just want to talk.
 
-A [pytincture](https://github.com/pytincture/pytincture) page (Python in the browser) on a small server, laid out after Emberfolk: a Discover gallery, character profiles, a centred chat, a
-Studio for cards, and Campaigns. Whimsy V2 is a frontend: accounts are jp-auth's, and characters,
+A [pytincture](https://github.com/pytincture/pytincture) page (Python in the browser) on a small server, laid out after Emberfolk: a home that goes on with your last story, a guided first story, worlds and
+their eras, character profiles, a centred chat, and a Studio for cards. Whimsy V2 is a frontend: accounts are jp-auth's, and characters,
 campaigns, chats and memory live in narrative_engine, which writes the story ([Architecture](#architecture)). All inference runs
 on your own machines: no cloud.
 
@@ -29,11 +29,15 @@ Text only: there is no voice, 3D avatar, desktop mode or assistant mode here. Th
 
 ### RPG campaigns
 
-- **Worlds**: rules, narrator guidance, a cast of library cards, and a **lorebook where every fact
+- **A guided start**: a new player can play the town that comes with Whimsy, or set up a story in five steps (world, era,
+  cast, you, the beginning), each explained with examples, with the AI to suggest or write any of it
+- **Play one of the cast**: be someone new, or Corwin where the books start; there is then one of them in the story
+
+- **Worlds and eras**: a world (Amber, say) and the times in it, each with rules, narrator guidance, a cast of library cards, and a **lorebook where every fact
   says who may know it**: everyone, the family, only those listed, the narrator alone, or hidden
   until found. Secrets pass only when a turn shows someone telling them, never because a fact was
   retrieved.
-- **A persistent playthrough** per world, campaign and persona: the narrator voices each NPC in its
+- **A persistent story** per campaign and persona: the narrator voices each NPC in its
   own named bubble, never writes for your character, and makes up new faces as the story needs
   them
 - **Cast circles**: Core (you, and the scene's core AI), Side characters, Associates and people Met
@@ -55,7 +59,7 @@ Text only: there is no voice, 3D avatar, desktop mode or assistant mode here. Th
 - **A hub**: worlds and their eras, characters and portrait styles others shared; you pick which
   characters come along, and get copies of your own.
 - **Imports and exports**: whole worlds as seed packs, SillyTavern World
-  Info in and out, and a versioned `whimsy_cast` playthrough export. An original example world is in
+  Info in and out, and a versioned `whimsy_cast` story export. An original example world is in
   [`examples/worlds/lantern_harbor/`](examples/worlds/lantern_harbor/)
 - **Personas as player characters**: age, traits, abilities, narrator-only secrets, and what (if
   anything) the AI may write for you, with **Guard my character** to remove what it shouldn't
@@ -136,7 +140,7 @@ Runs as a Podman container on the shared `ai-net` network.
 
 **Characters from npc_maker** (`NPC_MAKER_PLAN.md`). With `WHIMSY_NPC_MAKER=on` (off by default), each player's
 project moves its characters to npc_maker after their next sign-in, keeping every id, so campaigns and chats are
-untouched. Then the Studio has npc_maker's Looks and portrait panel, the rail gets a **Portrait style** screen,
+untouched. Then the Studio has npc_maker's Looks and portrait panel, People gets a **Portrait style** tab,
 and Create with AI makes characters with npc_maker's interview. Whimsy sends the player's own sign-in with every call;
 the browser never holds it.
 

@@ -107,7 +107,8 @@ class Creator:
 
     # --- the list -------------------------------------------------------------------
     async def overview(self) -> dict:
-        """What can be made, and the interviews so far (npc_maker's too, once the project has moved)."""
+        """What can be made, and the interviews so far (npc_maker's too, once the project has moved). A story being
+        set up step by step isn't one of them: it has its own page, and Play lists it (`Shell.shell`)."""
         import main
         from services import npc_creator
 
@@ -121,7 +122,7 @@ class Creator:
             if got.get("ok"):                       # npc_maker down: Whimsy's own still list
                 mine = sorted(mine + npc_creator.mark_all(got["data"]),
                               key=lambda i: str(i.get("updated_at") or ""), reverse=True)
-        return {"ok": True, "kinds": kinds["data"], "interviews": mine}
+        return {"ok": True, "kinds": kinds["data"], "interviews": [i for i in mine if not i.get("steps")]}
 
     async def start(self, kind: str, title: str = "", world_id: str = "") -> dict:
         import main
@@ -186,7 +187,7 @@ class Creator:
             yield ev
 
     @bff_stream()
-    async def add_source(self, iid: str, name: str, data_b64: str):
+    async def add_source(self, iid: str, name: str, data_b64: str, step: str = ""):
         import main
         from models.schema import InterviewSourceUpload
         from services import npc_creator
@@ -197,7 +198,7 @@ class Creator:
                 yield ev
             return
 
-        req = InterviewSourceUpload(name=name or "source.txt", data_b64=data_b64 or "")
+        req = InterviewSourceUpload(name=name or "source.txt", data_b64=data_b64 or "", step=step or "")
         async for ev in self._relay(lambda cur: main.add_interview_source(iid or "", req, cur=cur)):
             yield ev
 
@@ -212,6 +213,34 @@ class Creator:
             return
         async for ev in self._relay(lambda cur: main.generate_interview(iid or "", cur=cur)):
             yield ev
+
+    # --- a story, step by step (services/creator_story.py) ---------------------------
+    async def suggest(self, iid: str, step: str) -> dict:
+        """Three ideas for a step: `data.ideas`, each `{label, set}`. Nothing is saved until one is picked."""
+        import main
+
+        return await self._call(main.suggest_for_step, iid or "", step or "")
+
+    async def use(self, iid: str, step: str, values: dict) -> dict:
+        """The idea picked."""
+        import main
+        from models.schema import InterviewIdea
+
+        return await self._call(main.use_idea, iid or "", step or "", InterviewIdea(values=values or {}))
+
+    @bff_stream()
+    async def fill(self, iid: str, step: str):
+        """Write it for me: the step's open fields."""
+        import main
+
+        async for ev in self._relay(lambda cur: main.fill_step(iid or "", step or "", cur=cur)):
+            yield ev
+
+    async def stop(self, iid: str) -> dict:
+        """Stop the AI's help with a step."""
+        import main
+
+        return await self._call(main.stop_step, iid or "")
 
     async def edit(self, iid: str, key: str, value: str | list | None = None) -> dict:
         import main

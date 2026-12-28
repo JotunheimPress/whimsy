@@ -29,14 +29,18 @@ class PacksView:
     def mount(self, root) -> None:
         self.root = root
         root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">share and play</div>'
-                          '<h1 class="pt-h1">Adventure <em>packs</em></h1>'
-                          '<p class="pt-lead">A campaign and its world, ready for anyone to import and play from the '
+                          '<h1 class="pt-h1">Import and <em>share</em></h1>'
+                          '<p class="pt-lead">An adventure pack is a campaign and its world in one file, ready for anyone to import and play from the '
                           'start.</p>'
                           '<div class="pt-form-actions pt-left">'
                           '<label class="pt-btn primary" id="cp-adv"><i class="mdi mdi-package-variant"></i>'
                           'Import an adventure pack…'
                           '<input type="file" id="cp-adv-file" accept=".zip,application/zip" hidden></label>'
                           '<span class="pt-dim" id="cp-adv-status"></span></div>'
+                          '<p class="pt-dim">Another kind of file? A world or an era: <a href="#/worlds">Worlds</a>. '
+                          'A seed pack or a saved story: <a href="#/campaigns">Campaigns</a>. '
+                          'A character card: <a href="#/create">New cast member</a>. '
+                          'A persona: <a href="#/personas">Personas</a>.</p>'
                           '<div id="pk-body"><div class="pt-chat-loading"><span class="pt-spin"></span></div></div></div>')
         self.listeners.on(root, "click", self._on_click)
         self.listeners.on(root, "change", self._on_change)
@@ -66,7 +70,7 @@ class PacksView:
         """What the wizard picks from, loaded when Play needs it (ui/adventure.play_pack)."""
         from bff.campaigns import Campaigns
         r = await Campaigns().overview()
-        if self.root is None or failed(r, "open the new playthrough"):
+        if self.root is None or failed(r, "open the new story"):
             return False
         self.data = r
         return True
@@ -108,7 +112,7 @@ class PacksView:
         body.innerHTML = (
             '<h3 class="pt-sub">Made by you</h3>'
             + (f'<div class="pt-chatlist">{"".join(made)}</div>' if made else
-               '<div class="pt-empty">You haven\'t made a pack yet. Open a campaign in Presets and choose Create '
+               '<div class="pt-empty">You haven\'t made a pack yet. Open a campaign on the Campaigns page and choose Create '
                'adventure pack.</div>')
             + '<h3 class="pt-sub">Imported</h3>'
             + (f'<div class="pt-chatlist">{"".join(imported)}</div>' if imported else

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pytincture.dataclass import backend_for_frontend
 
-NO_PERSONA = "Choose who you are first: open Personas and press Use on one, or create one."
+NO_PERSONA = "Choose who you are first: open People → Personas and press Use on one, or create one."
 
 
 @backend_for_frontend

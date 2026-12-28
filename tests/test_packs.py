@@ -52,8 +52,8 @@ def test_what_cant_be_a_pack_says_why(cur, narrative_engine):  # noqa: F811
     assert run(packs.save(sc["id"], "  ")) == {"ok": False, "error": "give the pack a name", "field": "name"}
     assert not narrative_engine.calls("PUT", f"/scenarios/{sc['id']}/pack")             # not even asked
     plain = put(narrative_engine, "scenarios", cur.project, name="Loose")
-    assert run(packs.offer(plain["id"]))["error"] == "Pick a world to make this campaign an adventure pack."
-    assert "needs a world" in run(packs.save(plain["id"], "X"))["error"]
+    assert run(packs.offer(plain["id"]))["error"] == "Pick an era to make this campaign an adventure pack."
+    assert "needs an era" in run(packs.save(plain["id"], "X"))["error"]
     sc["player_id"] = "gone"
     assert run(packs.offer(sc["id"]))["persona"] is None
     assert run(packs.save(sc["id"], "X", persona=True))["error"] == "this campaign has no persona to include"
@@ -138,7 +138,7 @@ def test_the_saves_tab_no_longer_shares_and_the_editor_makes_packs():
     campaign = (UI / "campaign.py").read_text()
     assert "data-adventure" not in campaign and "ShareDialog" not in campaign
     people = (UI / "people.py").read_text()
-    assert "Create adventure pack" in people and "Pick a world to make this campaign an adventure pack." in people
+    assert "Create adventure pack" in people and "Pick an era to make this campaign an adventure pack." in people
     assert "open_pack_dialog(self.p[\"id\"], self._pack_changed)" in people
     after = people.split("await Packs().list()", 1)[1].split("self.render()", 1)[0]
     assert "if self.root is None:" in after                     # left while the packs were loading: no render
@@ -187,12 +187,13 @@ def test_a_later_copy_of_a_pack_says_so():
     assert t.imported_again(rows) == {"3"}
 
 
-def test_the_page_is_a_tile_after_campaigns_and_acts_once():
+def test_the_page_is_under_worlds_and_acts_once():
+    from ui import menu
     shell = (UI.parent / "whimsy.py").read_text()
-    assert shell.index('("campaigns", "Campaigns"') < shell.index('("packs", "Adventure packs", "mdi-package-variant")')
+    assert ("packs", "Import") in menu.TABS["worlds"]
     assert '"packs": PacksView' in shell
     page = (UI / "packs.py").read_text()
-    assert "made a pack yet. Open a campaign in Presets and choose Create" in page
+    assert "made a pack yet. Open a campaign on the Campaigns page and choose Create" in page
     assert "Nothing imported yet." in page and 'id="cp-adv-file"' in page
     assert "if self.busy:" in page and "self.busy = True" in page
     assert "await play_pack(self, row[\"world_id\"]" in page

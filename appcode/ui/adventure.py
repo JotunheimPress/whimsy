@@ -43,13 +43,13 @@ class PackDialog:
                f'<label class="pt-check plain"><input type="checkbox" id="pk-persona"{" checked" if pack.get("persona", True) else ""}>'
                f'Include the campaign\'s persona, {esc(p["name"])}</label>'
                '<p class="pt-dim" id="pk-persona-note" hidden>Without it, whoever imports the pack names who they '
-               'play before their playthrough starts.</p>'
+               'play before their story starts.</p>'
                + (f'<label class="pt-check plain"><input type="checkbox" id="pk-secrets"{" checked" if pack.get("persona_secrets") else ""}>'
                   f'and their {_n(int(p["secrets"]), "secret")}</label>' if p["secrets"] else "") if p else
                ('<p class="pt-dim">Its persona was deleted: save to share it without one, or pick another '
                 'persona for the campaign first.</p>' if gone else ""))
             + '<p class="pt-dim">Anyone with the file can read the world\'s secrets. Your account, settings, chats and '
-            'playthroughs are never in it.</p>'
+            'the stories you play are never in it.</p>'
             '<div class="pt-form-actions"><span class="pt-dim" id="pk-status"></span>'
             '<button class="pt-btn danger ghost" data-unmark="1" hidden>Unmark</button><span class="pt-flex"></span>'
             '<button class="pt-btn ghost" data-close="1">Cancel</button>'
@@ -231,11 +231,11 @@ async def play_pack(view, world_id: str, scenario_id: str, player_id: str, name:
     if player_id:
         started = await Campaigns().create(world_id, player_id, scenario_id or "")
         if started.get("ok"):
-            toast(f"{name} added. Your playthrough has begun." if added else f"{name}: your playthrough has begun.", "success")
+            toast(f"{name} added. Your story has begun." if added else f"{name}: your story has begun.", "success")
             spawn(view.app.refresh(), "shell")
             view.app.go(f'campaign/{started["id"]}')
             return
-        toast(f'{name}{" added, but" if added else ":"} the playthrough didn\'t start: '
+        toast(f'{name}{" added, but" if added else ":"} the story didn\'t start: '
               f'{started.get("error") or "unknown error"}', "error", 10000)
     elif added:
         toast(f"{name} added.", "success")

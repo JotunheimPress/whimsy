@@ -19,6 +19,7 @@ from wapyt import ContextMenu, ContextMenuConfig, MenuItem, message
 from bff.library import Library
 from ui.common import (Modal, ago, character_deleted, attr, avatar_html, closest, esc, failed, full_size, picture_name,
                        portrait_url, spawn, toast)
+from ui.play_as import start_as
 from ui.hub_share import ShareDialog, share_button
 
 AXES = [("affection", "Affection"), ("trust", "Trust"), ("attraction", "Attraction"), ("tension", "Tension")]
@@ -102,6 +103,9 @@ class ProfileModal:
                            '<i class="mdi mdi-play"></i>Continue</button>')
         actions.append(f'<button class="pt-btn{"" if can_continue else " primary"}" data-act="start">'
                        '<i class="mdi mdi-message-plus-outline"></i>Start chat</button>')
+        if start_as(self.app.shell or {}, self.card_id):
+            actions.append('<button class="pt-btn" data-act="play-as"><i class="mdi mdi-sword-cross"></i>'
+                           f'Play as {esc(c["name"])}</button>')
         if d.get("presets"):
             actions.append('<button class="pt-btn" data-act="scenario"><i class="mdi mdi-tune-variant"></i>One-off scene…</button>')
         actions += [
@@ -170,11 +174,11 @@ class ProfileModal:
             chips.append(f'<span class="pt-chip"><i class="mdi mdi-earth"></i> {esc(w["name"])}'
                          + (f' · {esc(", ".join(scen))}' if scen else "") + '</span>')
         body = (f'<div class="pt-chips">{"".join(chips)}</div>' if chips
-                else '<p class="pt-dim">Not in any world yet.</p>')
+                else '<p class="pt-dim">Not in any era yet.</p>')
         edit = ('<button class="pt-btn small" data-act="membership"><i class="mdi mdi-pencil-outline"></i>'
                 'Change…</button>' if shell.get("worlds") else
-                '<p class="pt-dim">Make a world under Campaigns → Worlds to place them in one.</p>')
-        return (f'<section class="pt-prof-sec" id="pf-member"><h3>Worlds and campaigns</h3>{body}{edit}'
+                '<p class="pt-dim">Make a world on Worlds to place them in it.</p>')
+        return (f'<section class="pt-prof-sec" id="pf-member"><h3>Eras and campaigns</h3>{body}{edit}'
                 '</section>')
 
     def _greeting_html(self) -> str:
@@ -213,6 +217,8 @@ class ProfileModal:
             self.app.go(f"chat/{self.data['chats']['resume_id']}")
         elif which == "start":
             spawn(self._start(), "start chat")
+        elif which == "play-as":
+            self.app.go(start_as(self.app.shell or {}, self.card_id))
         elif which == "scenario":
             ScenarioDialog(self.app, self.data, self.greeting)
         elif which == "export":
@@ -298,7 +304,7 @@ class MembershipDialog:
         r = await Library().membership(self.card_id)
         if not self.modal.open:
             return
-        if failed(r, "load the worlds"):
+        if failed(r, "load the eras"):
             self.modal.close()
             return
         mine_w, mine_s = set(r.get("worlds") or []), set(r.get("scenarios") or [])
@@ -316,10 +322,10 @@ class MembershipDialog:
                 + (f'<div class="pt-member-scen">{scen}</div>' if scen else "") + '</div>')
         self.modal.set_html(
             '<div class="pt-form">'
-            f'<h2>Worlds and campaigns <span class="pt-dim">{esc(self.name)}</span></h2>'
-            '<p class="pt-dim">A world\'s cast starts as side characters in its playthroughs. A campaign '
-            'is a storyline in its world: being part of one places them in that world too.</p>'
-            + ("".join(rows) or '<p class="pt-dim">No worlds yet.</p>')
+            f'<h2>Eras and campaigns <span class="pt-dim">{esc(self.name)}</span></h2>'
+            '<p class="pt-dim">An era\'s cast starts as side characters when it is played. A campaign '
+            'is a storyline in its era: being part of one places them in that era too.</p>'
+            + ("".join(rows) or '<p class="pt-dim">No eras yet.</p>')
             + '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
             '<button class="pt-btn primary" data-save="1">Save</button></div></div>')
 
@@ -343,10 +349,10 @@ class MembershipDialog:
         worlds = [attr(b, "data-world") for b in panel.querySelectorAll("[data-world]") if b.checked]
         scenarios = [attr(b, "data-scen") for b in panel.querySelectorAll("[data-scen]") if b.checked]
         r = await Library().set_membership(self.card_id, worlds, scenarios)
-        if failed(r, "save the worlds"):
+        if failed(r, "save the eras"):
             return
         self.modal.close()
-        toast(f"{self.name}'s worlds saved.", "success")
+        toast(f"{self.name}'s eras saved.", "success")
         await self.app.refresh()
         if self.on_saved:
             self.on_saved()

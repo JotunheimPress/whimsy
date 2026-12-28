@@ -32,18 +32,18 @@ def tab_html(r: dict, campaign: dict) -> str:
         return f'<p class="pt-dim">{esc(r.get("error") or "Could not read the campaign.")}</p>'
     s, current = r.get("scenario"), r.get("current") or {}
     if not campaign.get("scenario_id"):
-        return '<p class="pt-dim">This playthrough started in the world, with no campaign.</p>'
+        return '<p class="pt-dim">This story started in the era, with no campaign.</p>'
     out = []
     if campaign.get("branched_from"):
         out.append('<p class="pt-dim">This playthrough is a branch: this is the campaign its original started from.</p>')
     if r.get("deleted"):
-        out.append('<p class="pt-scen-note">This playthrough\'s campaign has been deleted. '
+        out.append('<p class="pt-scen-note">The campaign this story started from has been deleted. '
                    + ("This is what it started from.</p>" if s else "Nothing of it was kept.</p>"))
     elif not r.get("kept"):
-        out.append('<p class="pt-scen-note">This playthrough started before Whimsy kept a copy of its campaign. '
+        out.append('<p class="pt-scen-note">This story started before Whimsy kept a copy of its campaign. '
                    'This is the campaign as it is now.</p>')
     elif r.get("changed"):
-        out.append('<p class="pt-scen-note">This campaign has changed since this playthrough started. '
+        out.append('<p class="pt-scen-note">This campaign has changed since this story started. '
                    f'<a href="#/presets/{esc(current.get("id", ""))}">Open the current campaign</a></p>')
     if not s:
         return "".join(out)
@@ -82,6 +82,6 @@ def tab_html(r: dict, campaign: dict) -> str:
     sid = current.get("id") or ""
     if sid and campaign.get("persona_id"):
         out.append(f'<div class="pt-form-actions pt-left"><a class="pt-btn pt-scen-start" href="{esc(start_url(sid, campaign["persona_id"]))}" '
-                   'title="The same campaign and character, in a new playthrough">'
-                   '<i class="mdi mdi-plus"></i>Start another playthrough</a></div>')
+                   'title="The same campaign and character, as a new playthrough">'
+                   '<i class="mdi mdi-plus"></i>Play it again from the start</a></div>')
     return "".join(x for x in out if x)

@@ -295,16 +295,19 @@ def test_the_rail_picks_up_campaigns_being_played_from_narrative_engine(harbor, 
     state["cast"] = {**first, **state["cast"]}
     by_card = {mara.id: CharacterCard(id=mara.id, name="Mara Vell", image=PNG),
                tom.id: CharacterCard(id=tom.id, name="Old Tom")}
-    got, count = run(shell._recent_campaigns(cur, by_card, {persona.id: persona}))
-    assert count == 1 and [c["id"] for c in got] == [cid]
+    got, records = run(shell._recent_campaigns(cur, by_card, {persona.id: persona}))
+    assert len(records) == 1 and [c["id"] for c in got] == [cid]
+    assert (got[0]["persona"], got[0]["scenario_id"]) == (persona.name, sc.id)
     assert (got[0]["preview"], got[0]["place"], got[0]["card_id"]) == ("Rain falls.", "The pier", mara.id)
     narrative_engine.campaigns.store(cur.project)[cid]["campaign"]["status"] = "finished"
-    assert run(shell._recent_campaigns(cur, by_card, {persona.id: persona})) == ([], 1)   # finished: not here
+    got, records = run(shell._recent_campaigns(cur, by_card, {persona.id: persona}))
+    assert got == [] and len(records) == 1                                                  # finished: not here
     narrative_engine.down = True
-    assert run(shell._recent_campaigns(cur, by_card, {})) == ([], 0)
+    assert run(shell._recent_campaigns(cur, by_card, {})) == ([], None)                     # not the same as none
     narrative_engine.down = False
     s = run(shell.Shell(_user=cur.claims).shell())
-    assert s["ok"] and s["campaign_count"] == 1
+    assert s["ok"] and s["campaign_count"] == 1 and s["campaigns_error"] == "" and s["played"] == [sc.id]
+    assert [w["where"] for w in s["worlds"]] == [world.name]
 
 
 # ---- the names still agree ----

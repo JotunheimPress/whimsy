@@ -812,7 +812,7 @@ class ChatView:
             toast("The narrator may bring in other people." if on
                   else "The narrator keeps the scene to the two of you.", "info", 3000)
         else:
-            failed(r, "save the side-characters setting")
+            failed(r, "save the side-characters choice")
             box = by_id("ch-rp-side")
             if box:
                 box.checked = not on
@@ -824,7 +824,7 @@ class ChatView:
             toast(f"{self._first_name()} writes the story in passages now." if on
                   else f"{self._first_name()} replies one short beat at a time.", "info", 3000)
         else:
-            failed(r, "save the story-style setting")
+            failed(r, "save the story-style choice")
             box = by_id("ch-rp-story")
             if box:
                 box.checked = not on
@@ -845,7 +845,7 @@ class ChatView:
                 self.sug_seq += 1
                 self._render_sugs()
         else:
-            failed(r, "save that setting")
+            failed(r, "save that choice")
             box = by_id(box_id)
             if box:
                 box.checked = not on

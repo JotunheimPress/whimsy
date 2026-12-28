@@ -35,7 +35,7 @@ def test_the_world_editor_saves_and_keeps_what_it_doesnt_show(cur, narrative_eng
 
     b = _bff(cur)
     r = _run(b.save_world("", {"name": "  "}))
-    assert r == {"ok": False, "error": "a world needs a name", "field": "name"}
+    assert r == {"ok": False, "error": "it needs a name", "field": "name"}
     r = _run(b.save_world("", {"name": "Harbor", "lore": [{"name": "Debt", "content": "Owed.",
                                                             "visibility": "narrator", "access": []}]}))
     wid = r["world"]["id"]
@@ -61,4 +61,4 @@ def test_the_scenario_editor_sets_world_start_and_cast(cur):
     saved = _run(catalog.preset(cur, sc.id))
     assert (saved.start_location, saved.cast, saved.start_date) == ("The docks", [tom.id], "Spring")
     r = _run(ppl.save_preset(sc.id, {"world_id": "gone"}))
-    assert r == {"ok": False, "field": "world_id", "error": "that world no longer exists"}
+    assert r == {"ok": False, "field": "world_id", "error": "that era no longer exists"}

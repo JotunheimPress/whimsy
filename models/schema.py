@@ -310,6 +310,9 @@ class Persona(BaseModel):
     # Fields an imported file had that Whimsy doesn't use, kept for the next export.
     extra: Dict[str, Any] = {}
     image: Optional[str] = None
+    # The card they were made from, "" for none: narrative_engine keeps it out of a story they are played in
+    # (services/adopt.py).
+    template_id: str = ""
     is_default: bool = False
 
 
@@ -377,6 +380,8 @@ class Aspect(BaseModel):
     choices: List[str] = []
     max_chars: int = 600                 # per text value, or per list item
     max_items: int = 12
+    step: str = ""                       # the screen it is on, for a kind filled in step by step (creator_story)
+    told: bool = True                    # False: a choice or an id the AI is never shown, nor asked for
 
 
 class AspectState(BaseModel):
@@ -454,3 +459,9 @@ class InterviewEdit(BaseModel):
 class InterviewSourceUpload(BaseModel):
     name: str
     data_b64: str                        # the file's bytes, base64
+    step: str = ""                       # fill only this step from it (a kind with steps)
+
+
+class InterviewIdea(BaseModel):
+    """One of the AI's ideas for a step, picked: its values are kept as the AI's."""
+    values: Dict[str, Any] = {}

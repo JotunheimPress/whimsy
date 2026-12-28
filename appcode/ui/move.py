@@ -11,18 +11,18 @@ def _names(names: list) -> str:
 def report_html(r: dict, today: str = "") -> str:
     """A dry run's answer. `today` is the playthrough's day now."""
     if not r.get("ok"):
-        return f'<p class="pt-note-warn"><span>{esc(r.get("error") or "Could not look at that world.")}</span></p>'
+        return f'<p class="pt-note-warn"><span>{esc(r.get("error") or "Could not look at that era.")}</span></p>'
     out, on = [], r.get("on") or ""
     if on:
         out.append(f'<p>{"It stays" if on == today else "It will be"} <b>{esc(day_name(on) or on)}</b>.</p>')
     cast, lore = r.get("cast_missing") or [], r.get("lore_missing") or []
     if cast:
-        out.append(f'<p><b>{"One person isn" if len(cast) == 1 else f"{len(cast)} people aren"}\'t part of that world.</b> '
+        out.append(f'<p><b>{"One person isn" if len(cast) == 1 else f"{len(cast)} people aren"}\'t part of that era.</b> '
                    f'They stay in your story as they are.</p>{_names(cast)}')
     if lore:
         one = len(lore) == 1
         out.append(f'<p><b>{"One thing" if one else f"{len(lore)} things"} someone here knows {"isn" if one else "aren"}\'t '
-                   f'in that world.</b> The narrator won\'t have {"it" if one else "them"} there.</p>'
+                   f'in that era.</b> The narrator won\'t have {"it" if one else "them"} there.</p>'
                    '<details class="pt-access"><summary>Show which (this may give secrets away)</summary>'
                    f'{_names(lore)}</details>')
     if not cast and not lore:

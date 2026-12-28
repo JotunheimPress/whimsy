@@ -1,5 +1,6 @@
-"""The names on the screens (WORLD_ERAS_PLAN.md S-1, D-1): a story is a campaign and one run of it a playthrough, so
-"scenario" is in no text a person or Create's AI reads. The code keeps the word (D-2)."""
+"""The names on the screens (CLEAR_START_PLAN.md D-1, WORLD_ERAS_PLAN.md D-1): a world has eras, a story in one is a
+campaign and one run of it a playthrough. So "scenario" is in no text a person or Create's AI reads, and neither is
+"setting" for a place. The code keeps both words. A test can't tell which "world" is meant: read those."""
 from __future__ import annotations
 
 import ast
@@ -9,6 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Text for the model about the character card format, whose field is called that.
 CARD_FORMAT = {"services/card_convert.py"}
+# What is behind someone in a portrait, or around them in one chat; none of these is a World.
+BACKDROP = {"appcode/ui/portraits.py", "appcode/ui/studio.py", "services/card_fields.py", *CARD_FORMAT}
 
 
 def texts(path: Path):
@@ -32,16 +35,31 @@ def test_no_screen_says_scenario():
     assert found == []
 
 
+def test_no_screen_calls_a_world_a_setting():
+    files = [*(ROOT / "appcode").rglob("*.py"), *(ROOT / "services").glob("*.py"), *(ROOT / "whimsy_web").rglob("*.py")]
+    found = [f"{f.relative_to(ROOT)}:{line}: {text.strip()[:80]}" for f in files if str(f.relative_to(ROOT)) not in BACKDROP
+             for line, text in texts(f) if re.search(r"(?<![\w#/.\[-])setting(?![\w\"'\]-])|\b[Bb]uilds? on\b", text)]
+    assert found == []
+
+
 def test_what_narrative_engine_says_is_put_in_the_same_words():
     from services.ne_client import Refused, screen_words
     assert Refused(400, {"detail": "this scenario has no persona, and 2 campaigns use it"}).detail == (
         "this campaign has no persona, and 2 playthroughs use it")
     assert screen_words("Winter Campaign: that campaign's scenario-id") == "Winter Campaign: that playthrough's scenario-id"
+    for said, shown in (("a setting isn't played in: pick one of its worlds", "a world isn't played in: pick one of its eras"),
+                        ("Amber is a world, not a setting: a world can only build on a setting",
+                         "Amber is an era, not a world: an era can only build on a world"),
+                        ("2 world(s) build on this setting: delete them first (War, B)",
+                         "2 era(s) build on this world: delete them first (War, B)"),
+                        ("those settings aren't yours, and World Info, world.json and extra worlds",
+                         "those settings aren't yours, and World Info, world.json and extra eras")):
+        assert screen_words(said) == shown
 
 
 def test_the_guide_does_not_either():
     page = (ROOT / "whimsy_web/assets/help.html").read_text(encoding="utf-8")
-    assert not re.search(r"scenario", page, re.I)
+    assert not re.search(r"scenario|\bsetting\b", re.sub(r"(?s)<pre>.*?</pre>", "", page), re.I)
 
 
 def test_a_campaign_is_listed_with_its_playthroughs():
@@ -63,3 +81,16 @@ def test_a_campaign_is_listed_with_its_playthroughs():
     assert shape("second") == [("Arrival", ["c"])] and shape("winter") == [("Winter", [])] and shape("nothing") == []
     assert groups({}) == []
     assert [g["id"] for g in groups(data)] == ["s2", "s1", "s3", "", ""]         # only these can be started
+
+
+def test_playthroughs_are_named_only_where_there_are_several():
+    import sys
+    sys.path.insert(0, str(ROOT / "appcode"))
+    from ui.campaign_row import lead_text, play_words
+    assert play_words({"id": "s", "plays": []}) == ("", "Play")
+    assert play_words({"id": "s", "plays": [1]}) == ("Continue", "Play it again from the start")
+    assert play_words({"id": "s", "plays": [1, 2]}) == ("", "Play it again from the start")
+    assert play_words({"id": "", "plays": [1]}) == ("Continue", "") and play_words({"id": "", "plays": [1, 2]}) == ("", "")
+    one = {"scenarios": [{"id": "s"}], "campaigns": [{"scenario_id": "s"}, {"scenario_id": ""}, {"scenario_id": ""}]}
+    assert lead_text(one) == "1 campaign. A campaign is a story you play in an era of a world."
+    assert lead_text({**one, "campaigns": [{"scenario_id": "s"}] * 2}).startswith("1 campaign, 2 playthroughs. ")
