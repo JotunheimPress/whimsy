@@ -62,7 +62,7 @@ def test_moving_needs_the_answer_that_was_shown(played):
 def test_a_refusal_is_said(played):
     camps, cid, *_ = played
     r = run(camps.move(cid, "nope"))
-    assert r["ok"] is False and "world not found" in report_html(r)
+    assert r["ok"] is False and "era not found" in report_html(r)
 
 
 def test_the_words():

@@ -64,13 +64,14 @@ def base_url() -> str:
     return (os.environ.get("NARRATIVE_ENGINE_URL") or "http://narrative_engine:7860").rstrip("/")
 
 
-_SCREEN = {"scenario": "campaign", "campaign": "playthrough"}
+_SCREEN = {"scenario": "campaign", "campaign": "playthrough", "setting": "world", "world": "era", "a world": "an era"}
 
 
 def screen_words(text: str) -> str:
     """narrative_engine's words for a person, in the screens' names (WORLD_ERAS_PLAN.md D-1): its "scenario" is a
-    campaign here, its "campaign" a playthrough. Only in lower case: a title someone gave is theirs."""
-    return re.sub(r"(?<![\w/#-])(scenario|campaign)(?=s?\b(?!-))", lambda m: _SCREEN[m[1]], text)
+    campaign here, its "campaign" a playthrough; its "setting" is a world, its "world" an era (CLEAR_START_PLAN.md D-1).
+    In one pass, so none is changed twice, and only in lower case: a title someone gave is theirs. "settings" stays."""
+    return re.sub(r"(?<![\w/#-])(scenario(?=s?\b(?!-))|campaign(?=s?\b(?!-))|setting\b(?!-)|(?:a\s)?world(?=s?\b(?!-|\.\w)))", lambda m: _SCREEN[m[1]], text)
 
 
 class NEError(Exception):

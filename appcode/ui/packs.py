@@ -66,7 +66,7 @@ class PacksView:
         """What the wizard picks from, loaded when Play needs it (ui/adventure.play_pack)."""
         from bff.campaigns import Campaigns
         r = await Campaigns().overview()
-        if self.root is None or failed(r, "open the new playthrough"):
+        if self.root is None or failed(r, "open the new story"):
             return False
         self.data = r
         return True

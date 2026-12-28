@@ -37,6 +37,23 @@ def groups(data: dict, query: str = "") -> list:
     return played + unplayed + [g for g in rest.values() if g["plays"]]
 
 
+def play_words(g: dict) -> tuple:
+    """A campaign's two buttons, "" for none: going on with the one time it is played, and playing from the start.
+    Played more than once, each is in the list under it (CLEAR_START_PLAN.md D-2)."""
+    n = len(g["plays"])
+    return ("Continue" if n == 1 else ""), ("" if not g["id"] else "Play it again from the start" if n else "Play")
+
+
+def lead_text(data: dict) -> str:
+    """The page's first line. "Playthrough" is only there once a campaign has more than one."""
+    camps, n = data.get("campaigns") or [], len(data.get("scenarios") or [])
+    ids = [c.get("scenario_id") for c in camps if c.get("scenario_id")]
+    out = f"{n} campaign{'' if n == 1 else 's'}"
+    if len(ids) == len(set(ids)):
+        return f"{out}. A campaign is a story you play in an era of a world."
+    return f"{out}, {len(camps)} playthroughs. A playthrough is one time you play a campaign."
+
+
 def start_choice(arg: str, data: dict) -> tuple | None:
     """`#/campaigns/start/<scenario_id>/<persona_id>` (CAMPAIGN_SCENARIO_PLAN.md S-4): what the wizard opens with,
     `(world_id, scenario_id, persona_id)`, from the page's overview. A scenario or persona that isn't there is left

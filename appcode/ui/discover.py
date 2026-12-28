@@ -137,7 +137,7 @@ class DiscoverView:
             '</div>'
             '<div class="pt-hero-stats">'
             + "".join(f'<span><b>{n}</b> {word}{"" if n == 1 else "s"}</span>'
-                      for n, word in ((shell.get("campaign_count", 0), "playthrough"), (len(chars), "cast member"),
+                      for n, word in ((shell.get("campaign_count", 0), "campaign"), (len(chars), "cast member"),
                                       (n_chats, "chat scene"), (len(shell.get("personas") or []), "persona")))
             + '</div></section>'
             + self._continue_rail(recent, shell.get("campaigns"))
@@ -169,7 +169,7 @@ class DiscoverView:
                 name, href = c["name"], f'#/campaign/{c["id"]}'
                 url = (portrait_url(c["card_id"]) if c.get("card_id") else
                        persona_url(c["persona_id"]) if c.get("persona_id") else "")
-                badge = '<span class="pt-rtile-kind"><i class="mdi mdi-sword-cross"></i>Playthrough</span>'
+                badge = '<span class="pt-rtile-kind"><i class="mdi mdi-sword-cross"></i>Campaign</span>'
             art = (f'<img src="{esc(url)}" alt="" loading="lazy">' if url else
                    f'<span class="pt-card-letter">{esc((name or "?")[:1].upper())}</span>')
             line = " · ".join(x for x in (ago(c.get("updated_at", "")),
@@ -193,7 +193,7 @@ class DiscoverView:
             return
         if self.world and self.world != NO_WORLD and not any(w["id"] == self.world for w in worlds):
             self.world, self.scenario = "", ""          # that world was deleted
-        opts = [("", "All worlds")] + [(w["id"], w["name"]) for w in worlds] + [(NO_WORLD, "No world")]
+        opts = [("", "All eras")] + [(w["id"], w["name"]) for w in worlds] + [(NO_WORLD, "No era")]
         box.innerHTML = "".join(
             f'<button class="pt-pill{" on" if self.world == wid else ""}" data-world="{esc(wid)}">'
             + ('<i class="mdi mdi-earth"></i>' if wid and wid != NO_WORLD else "")
@@ -242,8 +242,8 @@ class DiscoverView:
         grid.innerHTML = "".join(_card_html(c, names) for c in shown) or (
             '<div class="pt-empty" style="grid-column:1/-1">'
             '<div class="pt-empty-ico"><i class="mdi mdi-magnify"></i></div>'
-            + ("Nobody in this world yet. Add cast from a profile's <b>Worlds and campaigns</b>, "
-               "or from the world's editor." if self.world and self.world != NO_WORLD and not q and not self.tag
+            + ("Nobody in this era yet. Add cast from a profile's <b>Eras and campaigns</b>, "
+               "or from the era's editor." if self.world and self.world != NO_WORLD and not q and not self.tag
                else 'No one matches. Try another filter or search — or <a href="#/create">create someone</a>.')
             + '</div>')
 

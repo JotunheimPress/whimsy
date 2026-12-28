@@ -37,7 +37,7 @@ def test_a_kept_copy_shows_the_scenario_and_offers_another_campaign():
 
 def test_changed_deleted_and_no_copy_each_say_so():
     h = tab_html(answer(changed=True), CAMP)
-    assert "has changed since this playthrough started" in h and 'href="#/presets/sc1"' in h
+    assert "has changed since this story started" in h and 'href="#/presets/sc1"' in h
     h = tab_html(answer(deleted=True, current=None), CAMP)
     assert "has been deleted. This is what it started from." in h
     assert "#/campaigns/start/" not in h                                    # nothing to start from

@@ -63,13 +63,13 @@ def test_what_cant_be_is_refused_in_the_screens_words(cur):
     s, w = _coast(camps)
     assert _save(camps, w["id"], starts="spring") == {
         "ok": False, "field": "starts", "error": "the day it starts should be like 1912-04-14"}
-    assert _save(camps, w["id"], ends="1912-04-01")["error"] == "this world ends before it starts"
-    assert "can only build on a setting" in _save(camps, name="X", builds_on=w["id"])["error"]
-    assert "can't become a world" in _save(camps, s["id"], kind="world")["error"]
-    assert "build on this setting: delete them first" in run(camps.delete_world(s["id"]))["error"]
+    assert _save(camps, w["id"], ends="1912-04-01")["error"] == "this era ends before it starts"
+    assert "can only build on a world" in _save(camps, name="X", builds_on=w["id"])["error"]
+    assert "can't become an era" in _save(camps, s["id"], kind="world")["error"]
+    assert "build on this world: delete them first" in run(camps.delete_world(s["id"]))["error"]
     assert run(ppl.save_preset("", {"name": "The Bell", "world_id": w["id"]}))["ok"]
     assert _save(camps, w["id"], kind="setting", builds_on="")["error"] == (
-        "a setting isn't played in, and this world has 1 campaign(s) (The Bell)")
+        "a world isn't played in, and this era has 1 campaign(s) (The Bell)")
 
 
 def test_a_setting_is_offered_nowhere_as_a_place_to_play(cur):

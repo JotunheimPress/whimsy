@@ -120,7 +120,7 @@ class CreatorView:
     async def _start(self, kind: str) -> None:
         k = next((x for x in self.data.get("kinds") or [] if x["name"] == kind), {})
         if k.get("needs_world"):
-            toast("A campaign starts in a world: pick it on the Campaigns page.", "info")
+            toast("A campaign starts in an era: pick it on the Campaigns page.", "info")
             self.app.go("campaigns")
             return
         await start_ai(self.app, kind)

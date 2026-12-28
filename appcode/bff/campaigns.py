@@ -85,7 +85,7 @@ class Campaigns:
             st = v.get("state") or {}
             camps.append({"id": c["id"], "name": c.get("name", ""), "status": c.get("status", "active"),
                           "updated_at": c.get("updated_at", ""),
-                          "world": worlds[c["world_id"]].name if c.get("world_id") in worlds else "(world deleted)",
+                          "world": worlds[c["world_id"]].name if c.get("world_id") in worlds else "(era deleted)",
                           "scenario_id": c.get("scenario_id") or "",
                           "scenario": scen_names.get(c.get("scenario_id") or "", ""),     # D-3: from the live catalog
                           "persona": persona_names.get(c.get("player_id") or "", ""),
@@ -143,7 +143,7 @@ class Campaigns:
             try:
                 failed = _failed(exc)
             except Exception:  # noqa: BLE001 - not narrative_engine's answer: still say which persona was made
-                failed = {"ok": False, "error": "the playthrough didn't start"}
+                failed = {"ok": False, "error": "the story didn't start"}
             return {**failed, "persona": made}
         try:
             if not await catalog.default_id(cur):
@@ -516,7 +516,7 @@ class Campaigns:
         try:
             stored = await catalog.raw(cur, "world", world_id) if world_id else None
             if world_id and stored is None:
-                return {"ok": False, "error": "that world no longer exists"}
+                return {"ok": False, "error": "it isn't there any more"}
             base = catalog.world_from_ne(stored) if stored is not None else World()
             data = base.model_dump()
             for key in ("name", "description", "rules", "narrator_guidance", "relationship_mode", "cast", "lore",
@@ -524,7 +524,7 @@ class Campaigns:
                 if key in (fields or {}):
                     data[key] = fields[key]
             if not str(data.get("name") or "").strip():
-                return {"ok": False, "error": "a world needs a name", "field": "name"}
+                return {"ok": False, "error": "it needs a name", "field": "name"}
             for key in ("starts", "ends"):
                 try:
                     data[key] = catalog.iso_day(data[key])
@@ -541,7 +541,7 @@ class Campaigns:
             world.updated_at = datetime.now().isoformat()
             saved = await catalog.put(cur, "world", catalog.world_to_ne(world, stored), world_id)
             if saved is None:
-                return {"ok": False, "error": "that world no longer exists"}
+                return {"ok": False, "error": "it isn't there any more"}
             # Leaving a world leaves its scenarios (#90).
             await catalog.leave_scenarios(cur, saved["id"], set(base.cast) - set(world.cast))
         except Exception as exc:  # noqa: BLE001
@@ -635,7 +635,7 @@ class Campaigns:
             if (failed := ne_failure(exc)) is None:
                 raise
             return failed
-        return {"ok": True} if gone else {"ok": False, "error": "that world no longer exists"}
+        return {"ok": True} if gone else {"ok": False, "error": "it isn't there any more"}
 
     # --- the helper bar (phase 9b) -------------------------------------------------
     async def set_options(self, campaign_id: str, reply_length: str | None = None,

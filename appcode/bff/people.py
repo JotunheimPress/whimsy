@@ -236,7 +236,7 @@ class People:
                 return {"ok": False, "field": "people", "error": "each person needs a name"}
             data["people"] = clean_people(data.get("people"))
             if data.get("world_id") and await catalog.raw(cur, "world", data["world_id"]) is None:
-                return {"ok": False, "field": "world_id", "error": "that world no longer exists"}
+                return {"ok": False, "field": "world_id", "error": "that era no longer exists"}
             known = {c["id"] for c in await cards.names(cur)}
             data["cast"] = [c for c in dict.fromkeys(data.get("cast") or []) if isinstance(c, str) and c in known]
             # Everyone in the storyline (#90); the cast at the start is always part of it.

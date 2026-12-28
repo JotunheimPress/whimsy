@@ -417,7 +417,7 @@ class PresetsView:
             '<h1 class="pt-h1">Relationship <em>presets</em></h1></div>'
             '<div class="pt-studio-headbtns"><button class="pt-btn primary" data-new="1">'
             '<i class="mdi mdi-plus"></i>New preset</button></div></div>'
-            '<p class="pt-lead">A preset with a world is a campaign, played from the Campaigns page. One without is a '
+            '<p class="pt-lead">A preset with an era is a campaign, played from the Campaigns page. One without is a '
             'starting relationship for a one-off chat scene, started from a character\'s profile → One-off scene… '
             'It changes only that chat; the lasting relationship stays as it is.</p>'
             f'<div class="pt-chatlist">{"".join(rows)}</div>'
@@ -562,7 +562,7 @@ class PresetEditor:
         if not worlds and not self.p.get("world_id"):
             return ""
         wid = self.p.get("world_id") or ""
-        wsel = '<option value="">Not in a world</option>' + "".join(
+        wsel = '<option value="">Not in an era</option>' + "".join(
             f'<option value="{esc(w["id"])}"{" selected" if w["id"] == wid else ""}>{esc(w["name"])}</option>'
             for w in worlds)
         cast = set(self.p.get("cast") or [])
@@ -575,15 +575,15 @@ class PresetEditor:
             f'{" checked" if c["id"] in cast else ""}>At the start</label></div>'
             for c in view.data.get("characters") or [])
         return ('<details class="pt-world-fields"' + (" open" if wid else "") + '>'
-                '<summary>In a world, as a campaign</summary>'
-                f'<label>World<select id="pr-world">{wsel}</select></label>'
+                '<summary>In an era, as a campaign</summary>'
+                f'<label>Era<select id="pr-world">{wsel}</select></label>'
                 '<div class="pt-row2">'
                 f'<label>Starts at<input type="text" id="pr-start-loc" maxlength="120" value="{esc(self.p.get("start_location") or "")}" placeholder="Caer Wenallt"></label>'
                 f'<label>{"When, in words" if view.data.get("eras") else "When"}<input type="text" id="pr-start-date" maxlength="80" value="{esc(self.p.get("start_date") or "")}" placeholder="1995-10-14"></label>'
                 '</div>'
                 '<p class="pt-dim pt-open-tip"><b>Cast.</b> Who is part of this storyline (they join the '
-                'world\'s cast too), and who is in the opening scene: a playthrough started from this '
-                'campaign begins with them there.</p>'
+                'era\'s cast too), and who is in the opening scene: the campaign '
+                'begins with them there.</p>'
                 f'<div class="pt-member-list">{boxes}</div>' + self._own_html(view) + self._story_html(view)
                 + '</details>')
 
@@ -599,7 +599,7 @@ class PresetEditor:
                 '<label>How to narrate it<textarea id="pr-guide" rows="2" placeholder="Slow and quiet; let silences sit.">'
                 f'{esc(self.p.get("narrator_guidance") or "")}</textarea></label>'
                 '<details class="pt-access" id="pr-leave"><summary></summary><div id="pr-leave-list"></div></details>'
-                '<h3 class="pt-sub">This story\'s events <small>beside its world\'s timeline, each on its day</small></h3>'
+                '<h3 class="pt-sub">This story\'s events <small>beside its era\'s timeline, each on its day</small></h3>'
                 '<div id="pr-timeline"></div>')
 
     def _picked_world(self) -> dict:
@@ -620,10 +620,10 @@ class PresetEditor:
             f'<p class="pt-dim">{title}</p><div class="pt-checks">' + "".join(
                 f'<label class="pt-check plain"><input type="checkbox" data-leave="{esc(i)}"{" checked" if i in ticked else ""}>'
                 f'{esc(name)}</label>' for i, name in items) + '</div>'
-            for title, items in groups if items) or '<p class="pt-dim">This world has nothing to leave out yet.</p>'
+            for title, items in groups if items) or '<p class="pt-dim">This era has nothing to leave out yet.</p>'
         panel.querySelector("#pr-starts-tip").textContent = (
             f"A day in {w['name']}, which starts on {w['starts']}. Empty: that day." if w.get("starts") else
-            "For a world with dates: the day the story starts. This one has none.")
+            "For an era with dates: the day the story starts. This one has none.")
         self._count_leave()
 
     def _left_out(self) -> list:
@@ -638,7 +638,7 @@ class PresetEditor:
         if not view.data.get("storyteller"):
             return ""
         s = self.p.get("story") or {}
-        return ('<p class="pt-dim pt-open-tip"><b>The story.</b> For the storyteller, when a playthrough uses it. '
+        return ('<p class="pt-dim pt-open-tip"><b>The story.</b> For the storyteller, when it is on. '
                 'All optional: what you leave empty, it decides.</p>'
                 f'<label>The story\'s question<input type="text" id="pr-st-question" maxlength="300" '
                 f'value="{esc(s.get("question") or "")}" placeholder="Can a family that hides ever be at home?"></label>'
@@ -656,7 +656,7 @@ class PresetEditor:
         if not self.p.get("id"):
             return head + '<p class="pt-dim">Save this campaign, then make it an adventure pack.</p>'
         if not self.p.get("world_id"):
-            return head + '<p class="pt-dim">Pick a world to make this campaign an adventure pack.</p>'
+            return head + '<p class="pt-dim">Pick an era to make this campaign an adventure pack.</p>'
         return head + ('<button class="pt-btn small" data-pack="1"><i class="mdi mdi-package-variant"></i>'
                        f'<span data-pack-label>{self._pack_label()}</span></button>')
 

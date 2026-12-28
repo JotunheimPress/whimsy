@@ -78,7 +78,7 @@ class Packs:
         except Exception as exc:  # noqa: BLE001
             return _failed(exc)
         if world is None:
-            return {"ok": False, "error": "Pick a world to make this campaign an adventure pack."}
+            return {"ok": False, "error": "Pick an era to make this campaign an adventure pack."}
         return {"ok": True, "scenario": {"id": sc["id"], "name": sc.get("name") or ""}, "world": world.get("name") or "",
                 "persona": {"name": pc.get("name") or "", "secrets": len(pc.get("secrets") or [])} if pc else None,
                 "pack": sc.get("pack")}

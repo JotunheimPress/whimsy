@@ -29,11 +29,11 @@ Text only: there is no voice, 3D avatar, desktop mode or assistant mode here. Th
 
 ### RPG campaigns
 
-- **Worlds**: rules, narrator guidance, a cast of library cards, and a **lorebook where every fact
+- **Worlds and eras**: a world (Amber, say) and the times in it, each with rules, narrator guidance, a cast of library cards, and a **lorebook where every fact
   says who may know it**: everyone, the family, only those listed, the narrator alone, or hidden
   until found. Secrets pass only when a turn shows someone telling them, never because a fact was
   retrieved.
-- **A persistent playthrough** per world, campaign and persona: the narrator voices each NPC in its
+- **A persistent story** per campaign and persona: the narrator voices each NPC in its
   own named bubble, never writes for your character, and makes up new faces as the story needs
   them
 - **Cast circles**: Core (you, and the scene's core AI), Side characters, Associates and people Met
@@ -53,7 +53,7 @@ Text only: there is no voice, 3D avatar, desktop mode or assistant mode here. Th
 - **Adventure packs**: share a campaign as one file anyone can import: its story, world and
   cast, with your persona if you choose. Nothing in it names your account
 - **Imports and exports**: whole worlds as seed packs, SillyTavern World
-  Info in and out, and a versioned `whimsy_cast` playthrough export. An original example world is in
+  Info in and out, and a versioned `whimsy_cast` story export. An original example world is in
   [`examples/worlds/lantern_harbor/`](examples/worlds/lantern_harbor/)
 - **Personas as player characters**: age, traits, abilities, narrator-only secrets, and what (if
   anything) the AI may write for you, with **Guard my character** to remove what it shouldn't

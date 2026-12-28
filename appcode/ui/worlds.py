@@ -1,4 +1,5 @@
-"""Worlds — the settings campaigns are played in (RPG_PLAN.md phase 6).
+"""Worlds and their eras: where campaigns are played (RPG_PLAN.md phase 6). On screen a `world` is an era, and one of
+`kind: "setting"` a World (CLEAR_START_PLAN.md D-1).
 
 A world has rules, narrator guidance, a cast of library characters and a lorebook whose
 entries say who may know them (visibility, D5). Campaigns read a world and never change it.
@@ -85,14 +86,15 @@ class WorldsView:
         self.root = root
         root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">where campaigns happen</div>'
                           '<h1 class="pt-h1">Your <em>worlds</em></h1>'
-                          '<p class="pt-lead">Rules, narrator guidance, a cast and a lorebook. Campaigns are played in a world '
-                          'and never change it. Each one picks its world in <a href="#/presets">Presets</a>.</p>'
+                          '<p class="pt-lead">A world is where stories happen: the Wizarding World, Amber. An era is one time in it, '
+                          'with its own cast and lore. Campaigns are played in an era and never change it. Each one picks '
+                          'its era in <a href="#/presets">Presets</a>.</p>'
                           '<div class="pt-form-actions pt-left"><button class="pt-btn primary" data-new="1">'
-                          '<i class="mdi mdi-plus"></i>New world</button>'
+                          '<i class="mdi mdi-plus"></i>New era</button>'
                           '<button class="pt-btn" data-ai-world="1" title="The AI asks about the world, one question '
-                          'at a time, and can read your setting notes"><i class="mdi mdi-creation"></i>New world with AI</button>'
+                          'at a time, and can read your notes"><i class="mdi mdi-creation"></i>New world with AI</button>'
                           '<label class="pt-btn" title="A SillyTavern World Info file, a character card (its lorebook) '
-                          'or a world exported from Whimsy"><i class="mdi mdi-file-import-outline"></i>Import'
+                          'or a world or era exported from Whimsy"><i class="mdi mdi-file-import-outline"></i>Import'
                           '<input type="file" id="wd-import" accept=".json,application/json" hidden></label>'
                           '<a class="pt-btn ghost" href="#/campaigns"><i class="mdi mdi-sword-cross"></i>Campaigns</a></div>'
                           '<div class="pt-chatlist" id="wd-list"></div></div>')
@@ -126,20 +128,20 @@ class WorldsView:
             if setting is not None:
                 html.append(f'<section class="pt-camp-group">{self._row(setting, len(worlds))}'
                             f'<div class="pt-eras">{rows}<button class="pt-btn small" data-era="{esc(setting["id"])}">'
-                            '<i class="mdi mdi-plus"></i>New world in this setting</button></div></section>')
+                            '<i class="mdi mdi-plus"></i>New era in this World</button></div></section>')
             else:
-                html.append(('<div class="pt-section-h"><h2>Without a setting</h2></div>' if len(groups) > 1 else "")
+                html.append(('<div class="pt-section-h"><h2>Not in a World</h2></div>' if len(groups) > 1 else "")
                             + rows)
         self.root.querySelector("#wd-list").innerHTML = "".join(html) or (
             '<div class="pt-empty"><div class="pt-empty-ico"><i class="mdi mdi-earth"></i></div>No worlds yet.</div>')
 
     def _row(self, w: dict, eras: int = -1) -> str:
-        """A world's row; a setting's says how many worlds build on it."""
+        """An era's row; a World's says how many eras it has."""
         hidden = sum(1 for e in w["lore"] if e.get("visibility") != "public")
         setting = eras >= 0
-        tag = ' <span class="pt-tag">setting</span>' if setting else ""
+        tag = ' <span class="pt-tag">world</span>' if setting else ""
         about = " · ".join(x for x in (dates(w), w.get("description") or "") if x)
-        first = f'{eras} world{"" if eras == 1 else "s"}' if setting else f'{len(w["cast"])} cast'
+        first = f'{eras} era{"" if eras == 1 else "s"}' if setting else f'{len(w["cast"])} cast'
         return (f'<a class="pt-crow" href="#" data-edit="{esc(w["id"])}">'
                 '<span class="pt-ava pt-ava-ico" style="width:44px;height:44px">'
                 f'<i class="mdi mdi-{"layers-triple-outline" if setting else "earth"}"></i></span>'
@@ -204,7 +206,7 @@ class WorldEditor:
                         f'{" checked" if c["id"] in cast else ""}>{esc(c["name"])}</label>' for c in chars)
         self.modal = Modal(
             '<div class="pt-form pt-pad">'
-            f'<h2>{"New world" if new else "Edit " + esc(w.get("name"))}</h2>'
+            f'<h2>{"New era" if new else "Edit " + esc(w.get("name"))}</h2>'
             f'<label>Name<input type="text" id="we-name" value="{esc(w.get("name") or "")}" maxlength="120"></label>'
             f'<label>Description<textarea id="we-desc" rows="2">{esc(w.get("description") or "")}</textarea></label>'
             f'<label>How the world works<textarea id="we-rules" rows="4" placeholder="Magic is inherited…">{esc(w.get("rules") or "")}</textarea></label>'
@@ -213,13 +215,13 @@ class WorldEditor:
             f'<option value="qualitative"{" selected" if mode == "qualitative" else ""}>In words (notes)</option>'
             f'<option value="numeric"{" selected" if mode == "numeric" else ""}>With numbers too</option></select></label>'
             + self._era_html() +
-            '<div class="pt-form" data-not-setting="1"><h3 class="pt-sub">Cast <small>who belongs to this world; they start as side characters in its playthroughs. Its campaigns say who is in each storyline.</small></h3>'
+            '<div class="pt-form" data-not-setting="1"><h3 class="pt-sub">Cast <small>who belongs to this era; they start as side characters when it is played. Its campaigns say who is in each storyline.</small></h3>'
             f'<div class="pt-checks">{boxes or "<span class=pt-dim>Make cast members in Create first.</span>"}</div>'
             + ('' if new else '<button class="pt-btn small" data-ai-char="1" title="The AI asks about them, '
-                              'knowing this world, and adds them to its cast"><i class="mdi mdi-creation"></i>'
+                              'knowing this era, and adds them to its cast"><i class="mdi mdi-creation"></i>'
                               'Add a cast member with AI</button>'
                               '<button class="pt-btn small" data-ai-camp="1" title="The AI asks how a story begins '
-                              'in this world, then starts it"><i class="mdi mdi-sword-cross"></i>'
+                              'in this era, then starts it"><i class="mdi mdi-sword-cross"></i>'
                               'New campaign with AI</button>')
             + '</div><div id="we-inherited"></div><h3 class="pt-sub">Lorebook <small>facts, each with who may know it</small></h3>'
             f'<p class="pt-dim pt-open-tip">{VIS_HELP}</p>'
@@ -246,24 +248,23 @@ class WorldEditor:
         if not self.view.data.get("eras"):
             return ""
         w = self.w
-        opts = '<option value="">Nothing: it stands alone</option>' + "".join(
+        opts = '<option value="">None: it stands alone</option>' + "".join(
             f'<option value="{esc(s["id"])}"{" selected" if s["id"] == w.get("builds_on") else ""}>{esc(s["name"])}</option>'
             for s in self.view.data.get("worlds") or [] if s.get("kind") == "setting" and s["id"] != w.get("id"))
         return ('<label class="pt-check plain"><input type="checkbox" id="we-setting"'
-                f'{" checked" if w.get("kind") == "setting" else ""}>This is a setting</label>'
-                '<p class="pt-dim pt-open-tip">A setting holds what is true in every era: its rules, its narration and '
-                'its lore. It isn\'t played in. Worlds build on it, one for each era, and what a world says itself '
-                'comes first.</p>'
-                f'<div class="pt-form" data-not-setting="1"><label>Builds on<select id="we-builds">{opts}</select></label>'
+                f'{" checked" if w.get("kind") == "setting" else ""}>This is a World</label>'
+                '<p class="pt-dim pt-open-tip">A World holds what is true in every era: its rules, its narration and '
+                'its lore. It isn\'t played in: its eras are, and what an era says itself comes first.</p>'
+                f'<div class="pt-form" data-not-setting="1"><label>World<select id="we-builds">{opts}</select></label>'
                 '<div class="pt-row2">'
                 f'<label>Starts<input type="text" id="we-starts" maxlength="10" value="{esc(w.get("starts") or "")}" placeholder="1912-04-10"></label>'
                 f'<label>Ends<input type="text" id="we-ends" maxlength="10" value="{esc(w.get("ends") or "")}" placeholder="1912-04-15"></label>'
                 '</div><h3 class="pt-sub">Timeline <small>what happens in this era, each on its day, unless a story '
                 'changes it</small></h3><p class="pt-dim pt-open-tip">Nobody in a story knows of an event before its day, '
-                'but the narrator and those you tick. It needs the day this world starts.</p><div id="we-timeline"></div></div>')
+                'but the narrator and those you tick. It needs the day this era starts.</p><div id="we-timeline"></div></div>')
 
     def _setting(self) -> dict:
-        """The setting picked in "Builds on", or {}."""
+        """The setting picked in "World", or {}."""
         p = self.modal.panel
         sel, box = p.querySelector("#we-builds"), p.querySelector("#we-setting")
         if not sel or box.checked:
@@ -284,7 +285,7 @@ class WorldEditor:
             f'<p class="pt-dim">{esc(e.get("content") or "")}</p></div>'
             for e in inherited(s.get("lore") or [], read_world_lore(p, self.lore)))
         p.querySelector("#we-inherited").innerHTML = (
-            f'<h3 class="pt-sub">From {esc(s["name"])} <small>also true here; replace one to change it in this world '
+            f'<h3 class="pt-sub">From {esc(s["name"])} <small>also true here; replace one to change it in this era '
             f'only</small></h3><div class="pt-rep">{rows or "<span class=pt-dim>No notes, or all replaced here.</span>"}</div>'
             if s else "")
 
@@ -346,6 +347,10 @@ class WorldEditor:
         elif closest(ev, "[data-delete]"):
             spawn(self._delete(), "delete world")
 
+    def _word(self) -> str:
+        """What this one is called on screen, as it was opened."""
+        return "World" if self.w.get("kind") == "setting" else "era"
+
     async def _save(self) -> None:
         p = self.modal.panel
         fields = {"name": str(p.querySelector("#we-name").value).strip(),
@@ -361,7 +366,7 @@ class WorldEditor:
             for name, box in (("builds_on", "#we-builds"), ("starts", "#we-starts"), ("ends", "#we-ends")):
                 fields[name] = "" if setting else str(p.querySelector(box).value).strip()
         r = await Campaigns().save_world(self.w.get("id", ""), fields)
-        if failed(r, "save the world"):
+        if failed(r, f"save the {self._word()}"):
             return
         self.modal.close()
         self.view.editor = None
@@ -370,7 +375,7 @@ class WorldEditor:
 
     async def _export(self) -> None:
         r = await Campaigns().export_world(self.w["id"])
-        if failed(r, "export the world"):
+        if failed(r, f"export the {self._word()}"):
             return
         download_json(r["name"], r["file"], "world")
 
@@ -378,22 +383,23 @@ class WorldEditor:
         eras = [w["name"] for w in self.view.data.get("worlds") or [] if w.get("builds_on") == self.w["id"]]
         if eras:
             names = ", ".join(eras[:5]) + (f" and {len(eras) - 5} more" if len(eras) > 5 else "")
-            await message.alert(f"These worlds build on {self.w.get('name')}: {names}. Delete them, or change what they "
-                                "build on, then delete the setting.", title="Delete setting")
+            await message.alert(f"{self.w.get('name')} still has {len(eras)} era{'' if len(eras) == 1 else 's'}: {names}. "
+                                "Delete them, or put them in another World, then delete this one.", title="Delete World")
             return
         left = list(self.w.get("scenarios") or [])
         if left:
             # narrative_engine keeps a world while it has scenarios (WHIMSY_SERVICES_PLAN.md D-10).
             names = ", ".join(left[:5]) + (f" and {len(left) - 5} more" if len(left) > 5 else "")
             await message.alert(f"{self.w.get('name')} still has {len(left)} campaign(s): {names}. "
-                                "Delete them first under Presets, then delete the world.",
-                                title="Delete world")
+                                "Delete them first under Presets, then delete the era.",
+                                title="Delete era")
             return
-        if not await message.confirm(f"Delete the world {self.w.get('name')}? Playthroughs in it can no longer "
-                                     "be played.", title="Delete world", ok_text="Delete", danger=True):
+        if not await message.confirm(f"Delete the {self._word()} {self.w.get('name')}?"
+                                     + ("" if self._word() == "World" else " Stories in it can no longer be played."),
+                                     title=f"Delete {self._word()}", ok_text="Delete", danger=True):
             return
         r = await Campaigns().delete_world(self.w["id"])
-        if failed(r, "delete the world"):
+        if failed(r, f"delete the {self._word()}"):
             return
         self.modal.close()
         self.view.editor = None

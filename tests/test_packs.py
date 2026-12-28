@@ -52,8 +52,8 @@ def test_what_cant_be_a_pack_says_why(cur, narrative_engine):  # noqa: F811
     assert run(packs.save(sc["id"], "  ")) == {"ok": False, "error": "give the pack a name", "field": "name"}
     assert not narrative_engine.calls("PUT", f"/scenarios/{sc['id']}/pack")             # not even asked
     plain = put(narrative_engine, "scenarios", cur.project, name="Loose")
-    assert run(packs.offer(plain["id"]))["error"] == "Pick a world to make this campaign an adventure pack."
-    assert "needs a world" in run(packs.save(plain["id"], "X"))["error"]
+    assert run(packs.offer(plain["id"]))["error"] == "Pick an era to make this campaign an adventure pack."
+    assert "needs an era" in run(packs.save(plain["id"], "X"))["error"]
     sc["player_id"] = "gone"
     assert run(packs.offer(sc["id"]))["persona"] is None
     assert run(packs.save(sc["id"], "X", persona=True))["error"] == "this campaign has no persona to include"
@@ -138,7 +138,7 @@ def test_the_saves_tab_no_longer_shares_and_the_editor_makes_packs():
     campaign = (UI / "campaign.py").read_text()
     assert "data-adventure" not in campaign and "ShareDialog" not in campaign
     people = (UI / "people.py").read_text()
-    assert "Create adventure pack" in people and "Pick a world to make this campaign an adventure pack." in people
+    assert "Create adventure pack" in people and "Pick an era to make this campaign an adventure pack." in people
     assert "open_pack_dialog(self.p[\"id\"], self._pack_changed)" in people
     after = people.split("await Packs().list()", 1)[1].split("self.render()", 1)[0]
     assert "if self.root is None:" in after                     # left while the packs were loading: no render

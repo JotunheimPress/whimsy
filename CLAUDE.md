@@ -10,16 +10,17 @@ key of cards made before then. The page is at `/whimsy/`, the server-side packag
 browser, `appcode/`), laid out after Emberfolk; plan and decision log in `PYTINCTURE_PLAN.md`. Whimsy keeps no game of
 its own.
 
-**The screens and the code use different names** (WORLD_ERAS_PLAN.md D-1, D-2; user, 2026-12-27). Text a person reads, and
+**The screens and the code use different names** (CLEAR_START_PLAN.md D-1, D-2; user, 2026-12-28). Text a person reads, and
 what the AI reads in Create, uses the first column; code, addresses, BFF methods and narrative_engine keep the second.
-`tests/test_words.py` fails on "scenario" in a screen's text.
+`tests/test_words.py` fails on "scenario", and on "setting" for a place, in a screen's text. "World" on screen is not `world` in the
+code. "Settings" is only the app's own.
 
 | on screen | in code | |
 |---|---|---|
-| setting | world, `kind: "setting"` | what holds in every era; not played in |
-| world | world | one era |
-| campaign | scenario, preset with a world | a story in a world |
-| playthrough | campaign, `#/campaign/…` | one time it is played |
+| World | world, `kind: "setting"` | the fiction: what holds in every era; not played in |
+| Era | world | one time in a World; with no `builds_on` it is a World of its own |
+| campaign | scenario, preset with a world | a story in an era |
+| playthrough | campaign, `#/campaign/…` | one time it is played; said only where a campaign has several |
 | one-off scene | chat with a preset (`scenario`) | a chat that doesn't change the relationship |
 
 The services:

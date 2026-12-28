@@ -68,7 +68,7 @@ None.
 
 ## Steps
 
-### [ ] S-1: The screens say World and Era, and playthrough only where there are several
+### [x] S-1: The screens say World and Era, and playthrough only where there are several
 - Files: `appcode/ui/*.py`, `appcode/whimsy.py`, messages in `appcode/bff/*.py`, `services/creator_kinds.py`,
   `services/ne_client.py` (`screen_words`), `whimsy_web/assets/help.html`, `README.md`, the names table in `CLAUDE.md`,
   `tests/test_words.py`.
@@ -82,6 +82,7 @@ None.
   since a test can't tell which of the two it means.
 - Needs: nothing
 - Ticket: #20
+- Done 2026-12-28: `pytest` → 544 passed, 1 skipped, 1 failed before this too (test_the_routes_match_narrative_engines_spec: the narrative_engine folder next to this one is on another branch); each "world" left on a screen read by hand; Campaigns, Worlds, the editor and the wizard looked at in Chromium at 1280 and 390 px, no page errors
 
 ### [ ] S-2: Whimsy opens on playing, with a four-part menu
 - Files: `appcode/ui/play.py` (new), `appcode/ui/play_rows.py` (new: what shows, with no browser imports), `appcode/whimsy.py`,
@@ -213,3 +214,7 @@ None.
 - Two players in one story.
 
 ## Decided while building
+
+- **D-14: While you play, it is "this story", not "this playthrough".** The menu, the notes, the export and the wizard say story, and
+  "playthrough" is left for a branch and for a campaign played more than once (D-2). An adventure pack still says "World": what it
+  brings has its World's text put into it, and stands alone. (Claude)
