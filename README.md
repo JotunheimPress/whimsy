@@ -52,6 +52,8 @@ Text only: there is no voice, 3D avatar, desktop mode or assistant mode here. Th
   accepted or refused change
 - **Adventure packs**: share a campaign as one file anyone can import: its story, world and
   cast, with your persona if you choose. Nothing in it names your account
+- **A hub**: worlds and their eras, characters and portrait styles others shared; you pick which
+  characters come along, and get copies of your own.
 - **Imports and exports**: whole worlds as seed packs, SillyTavern World
   Info in and out, and a versioned `whimsy_cast` playthrough export. An original example world is in
   [`examples/worlds/lantern_harbor/`](examples/worlds/lantern_harbor/)

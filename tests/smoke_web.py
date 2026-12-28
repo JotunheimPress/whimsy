@@ -7,7 +7,8 @@
 Writes to the library and talks to KoboldCPP: it starts chats, sends messages, takes
 swipes, edits and deletes messages, and switches the theme to Ember and back. Run it
 against a scratch library (WHIMSY_DATA_DIR), never your real one — it signs in as a
-real account. Needs KoboldCPP up (WHIMSY_SKIP_CHAT=1 skips the chat steps).
+real account. WHIMSY_SMOKE=hub runs only the Hub's steps (hub+: those, then the rest), which need narrative_engine and npc_maker with HUB_SOURCES
+naming "Halo" at a folder from `python -m tests.seed_hub DIR`, and WHIMSY_NPC_MAKER=on. Needs KoboldCPP up (WHIMSY_SKIP_CHAT=1 skips the chat steps).
 
 Sign-in is jp-auth's (WHIMSY_SERVICES_PLAN.md S-3): run it against the fake one,
 `FAKE_ADMIN=… FAKE_ADMIN_PASSWORD=… .venv/bin/python -m tests.fake_auth_server 18080`, with WHIMSY_USER and
@@ -26,7 +27,7 @@ USER = os.environ["WHIMSY_USER"]
 PASS = os.environ["WHIMSY_PASS"]
 CHROME = os.path.expanduser(os.environ.get("CHROME", ""))
 SHOTS = Path(sys.argv[1] if len(sys.argv) > 1 else "tests/shots")
-ROUTES = ["discover", "create", "chats", "personas", "presets", "settings"]
+ROUTES = ["discover", "create", "chats", "personas", "presets", "hub", "settings"]
 
 
 def _idle(page, timeout=180_000):
@@ -541,6 +542,85 @@ def campaign_steps(page) -> None:
     page.wait_for_selector(".pt-crow:has-text('Smoke World')", state="detached", timeout=10_000)
 
 
+def _default_style(page) -> str:
+    page.evaluate("location.hash = '#/portrait-style'")
+    chosen = page.locator("#pt-view button:has(small:has-text('· default'))")
+    chosen.first.wait_for(timeout=20_000)
+    return chosen.first.inner_text()
+
+
+def hub_steps(page) -> None:
+    """The Hub (jp-parent spec-content-hub.md S-7), over a folder made by tests/seed_hub.py and real services: an era
+    with one of its characters and no World, then the other character from Characters. The portrait style stays."""
+    def hub(tab=""):
+        page.evaluate("location.hash = '#/chats'")
+        page.wait_for_timeout(300)
+        page.evaluate(f"location.hash = '#/hub{'/' + tab if tab else ''}'")
+        page.wait_for_selector(".pt-hub [data-item]", timeout=30_000)
+
+    def body():
+        return page.inner_text(".pt-modal")
+
+    before = _default_style(page)
+    hub()
+    assert page.locator(".pt-hub b:text-is('unescaped')").count() == 0, "a hub's text is never markup"
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(SHOTS / "hub.png"))
+    page.click("[data-item=smoke-winter-00000002] [data-act=add]")
+    page.wait_for_selector(".pt-modal input[value=suggested]:checked", timeout=30_000)
+    assert "What holds in every era of Smoke World stays out" in body() and "SMOKE-SECRET" not in body()
+    page.click("[data-step=rules]")
+    page.wait_for_selector(".pt-hub-rules:has-text('No thaw.')", timeout=20_000)
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(SHOTS / "hub-world.png"))
+    page.check(".pt-modal input[value=none]")
+    page.click("[data-step=people]")
+    page.wait_for_selector("[data-person=smoke-first-00000003]:checked", timeout=5_000)
+    page.uncheck("[data-person=smoke-second-00000004]")
+    page.screenshot(path=str(SHOTS / "hub-people.png"))
+    page.click("[data-step=check]")
+    page.wait_for_selector("[data-step=add]", timeout=20_000)
+    assert "No World" in body() and "Smoke Second (1)" in body() and "Character: Smoke Second" not in body(), body()
+    page.screenshot(path=str(SHOTS / "hub-check.png"))
+    page.click("[data-step=add]")
+    page.wait_for_selector("[data-step=play]", timeout=30_000)
+    page.screenshot(path=str(SHOTS / "hub-added.png"))
+    page.click("[data-step=play]")                              # the new-playthrough wizard, on that era
+    page.wait_for_selector("#cw-world", timeout=30_000)
+    assert "Smoke Winter" in page.evaluate("document.querySelector('#cw-world').selectedOptions[0].textContent")
+    page.screenshot(path=str(SHOTS / "hub-play.png"))
+    page.click(".pt-modal [data-close]")
+
+    hub("character")
+    page.click("[data-item=smoke-second-00000004] [data-act=add]")
+    page.wait_for_selector(".pt-modal [data-into]:checked", timeout=20_000)
+    assert "Add to Smoke Winter" in body(), body()
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(SHOTS / "hub-character.png"))
+    page.click("[data-go]")
+    page.wait_for_selector("[data-item=smoke-second-00000004]:has-text('You have it')", timeout=30_000)
+    page.click("[data-item=smoke-second-00000004] [data-act=add]")
+    page.wait_for_selector(".pt-modal [data-taken]", timeout=20_000)       # here already: asked, not added again
+    page.click(".pt-modal [data-close]")
+    assert _default_style(page) == before, "the portrait style changed"
+
+    hub("style")
+    page.click("[data-item=smoke-ink-00000005] [data-act=add]")
+    page.wait_for_selector("[data-item=smoke-ink-00000005]:has-text('You have it')", timeout=30_000)
+    page.screenshot(path=str(SHOTS / "hub-styles.png"))
+    assert _default_style(page) == before, "adding a style made it the default"
+    page.set_viewport_size({"width": 390, "height": 844})
+    hub()
+    page.wait_for_timeout(500)
+    page.screenshot(path=str(SHOTS / "hub-phone.png"))
+    page.click("[data-item=smoke-winter-00000002] [data-act=add]")
+    page.wait_for_selector(".pt-modal [data-step=people]", timeout=30_000)
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(SHOTS / "hub-phone-world.png"))
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
@@ -593,6 +673,11 @@ def run_steps(browser, page, errors: list) -> None:
                 page.click(".pt-pcard:has-text('Smoke User') [data-use]")
             page.wait_for_function("document.querySelector('#pt-persona-name').textContent === 'Smoke User'",
                                    timeout=10_000)
+
+        if os.environ.get("WHIMSY_SMOKE") in ("hub", "hub+"):        # with a folder from tests/seed_hub.py
+            hub_steps(page)
+            if os.environ["WHIMSY_SMOKE"] == "hub":
+                return
 
         for route in ROUTES:
             page.evaluate(f"location.hash = '#/{route}'")

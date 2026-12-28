@@ -274,6 +274,15 @@ class NpcMaker:
         return await self._call("POST", "/portrait-templates/import", content=text.encode("utf-8"),
                                 timeout=SLOW_TIMEOUT)
 
+    async def hub_styles(self) -> Dict[str, Any]:
+        """The portrait styles in the content hubs: {items, problems}."""
+        return await self._call("GET", "/hub/items?kind=style", root=True, timeout=SLOW_TIMEOUT)
+
+    async def add_style(self, hub_id: str, version: int, source: str, again: bool = False) -> Dict[str, Any]:
+        """A hub's style as one of the project's own: {styles: [{added_as, …}], notes}. Never made the default."""
+        pick = {"id": hub_id, "version": version, "source": source, "name_taken": "beside" if again else "keep"}
+        return await self._call("POST", "/hub/add", json_body={"styles": [pick], "characters": []}, timeout=SLOW_TIMEOUT)
+
     async def style_job(self, description: str, look_for: str = "", name: str = "",
                         sources: Optional[List[Dict[str, Any]]] = None,
                         passages: Optional[List[Dict[str, Any]]] = None,
