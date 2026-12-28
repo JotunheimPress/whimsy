@@ -196,7 +196,7 @@ None.
 - Ticket: #27
 - Done 2026-12-28: tests/test_setup.py → 14 passed; whole suite → 620 passed, 1 skipped and the known routes test. Chromium with a stand-in model: at 1280 px all five steps typed with a reload halfway, and all five by the AI alone; at 390 px a bad answer, Stop, typing while the AI writes, a document, and playing Corwin; with the model off the help buttons are disabled and say why. Each ended in one started story after a double click, with no page errors.
 
-### [ ] S-9: Tried with the real model, the guide rewritten, and live
+### [x] S-9: Tried with the real model, the guide rewritten, and live
 - Files: `whimsy_web/assets/help.html`, `README.md`, `CLAUDE.md`, `tests/smoke_web.py`.
 - Two stories made with the real model, one invented and one from a known work, playing as one of its cast. Read what each
   step gave and write what was wrong here. Then rebuild and restart Whimsy. **This changes a running service: ask first.** Undo:
@@ -204,7 +204,9 @@ None.
 - Check: both stories open and answer a first turn, with one of the played character and not two; `smoke_web` passes.
 - Needs: S-1 to S-8, and narrative_engine's part live
 - Ticket: #28
-- Tried 2026-12-28, not live yet. Two stories, each made twice with the real model on a scratch copy of the live
+- Done 2026-12-28: live from d3f1751, healthy, same settings and mounts, the engine and model reachable, the sign-in page without
+  errors. The stories below were played on a scratch engine, not in a live account. The image before is `whimsy:pre-clear-start`.
+- Tried 2026-12-28. Two stories, each made twice with the real model on a scratch copy of the live
   narrative_engine: an invented one with someone new, and Amber, playing Corwin. All four started and answered a first turn, with one
   of the played character. A step takes the model 20 to 90 s with two running at once. What was wrong:
   - The cast came as objects, not lines, so everyone was called `{"Name"` → read as the lines they stand for (`creator._line`).
