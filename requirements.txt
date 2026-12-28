@@ -6,7 +6,7 @@ python-multipart>=0.0.6
 aiofiles>=23.0.0
 pillow>=10.0.0
 # The new page (PYTINCTURE_PLAN.md). wapyt is built in the Containerfile (not on PyPI).
-pytincture==1.0.0
+pytincture==1.2.1
 # Create with AI (#62): read PDF source documents. Pure Python, no system libraries.
 pypdf>=4.0
 # Sign-in through jp-auth (services/jp_auth.py, WHIMSY_SERVICES_PLAN.md S-3). Not on PyPI: the Containerfile
