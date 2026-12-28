@@ -621,6 +621,104 @@ def hub_steps(page) -> None:
     page.set_viewport_size({"width": 1440, "height": 900})
 
 
+def share_steps(page) -> None:
+    """Sharing (S-8), as an admin: a World and an era in it go into the hub, are deleted here, and come back from it
+    with the same text, the era offering its World. Then a character's dialog, over their profile."""
+    def worlds():
+        page.evaluate("location.hash = '#/chats'")
+        page.wait_for_timeout(300)
+        page.evaluate("location.hash = '#/worlds'")
+        page.wait_for_selector("#wd-list [data-edit]", timeout=20_000)
+
+    def row(name):
+        return page.locator(f"#wd-list [data-edit]:has(.pt-crow-name:text('{name}'))").first
+
+    def save():
+        page.click(".pt-modal [data-save]")
+        page.wait_for_selector(".pt-modal", state="detached", timeout=20_000)
+
+    def share(name, *shown):
+        row(name).click()
+        page.click(".pt-modal [data-act=share]")
+        fill()
+        page.click("[data-share=read]")
+        page.wait_for_selector("[data-share=send]", timeout=20_000)
+        out = page.inner_text("#hub-out")
+        assert all(t in out for t in shown) and "Not in the hub yet" not in out, out
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(SHOTS / f"hub-share-{name.split()[-1].lower()}.png"))
+        page.click("[data-share=send]")
+        page.wait_for_selector("[data-share]", state="detached", timeout=30_000)
+        page.wait_for_selector(f"text={name} version 1 is in the hub Halo.", timeout=5_000)
+        page.click(".pt-modal [data-close]")
+
+    def fill():
+        page.wait_for_selector("[data-say=by]", timeout=20_000)
+        page.fill("[data-say=by]", "Smoke")
+        page.fill("[data-say=licence]", "CC0")
+        page.select_option("[data-say=basis]", "original")
+        page.select_option("[data-say=rating]", "everyone")
+
+    def delete(name):
+        row(name).click()
+        page.click(".pt-modal [data-delete]")
+        page.wait_for_selector(".wapyt-msg-dialog", timeout=5_000)
+        page.click(".wapyt-msg-dialog .wapyt-msg-btn:has-text('Delete')")
+        page.wait_for_selector(".pt-modal", state="detached", timeout=20_000)
+
+    worlds()
+    page.click("[data-new]")
+    page.fill("#we-name", "Shared Land")
+    page.fill("#we-rules", "Salt <b>burns</b> here.")
+    page.check("#we-setting")
+    # Four messages fading out, as wapyt leaves them for 200 ms: the next one froze the page (ui/common.toast).
+    page.evaluate("""() => { let h = document.querySelector('.wapyt-toasts');
+        if (!h) { h = document.createElement('div'); h.className = 'wapyt-toasts'; document.body.appendChild(h); }
+        for (let i = 0; i < 4; i++) { const e = document.createElement('div'); e.className = 'wapyt-toast'; h.appendChild(e);
+            setTimeout(() => e.remove(), 3000); } }""")
+    save()
+    row("Shared Land").wait_for(timeout=20_000)
+    page.locator("section:has-text('Shared Land') [data-era]").first.click()
+    page.fill("#we-name", "Shared Dusk")
+    page.fill("#we-rules", "The sun is late.")
+    save()
+    share("Shared Land", "Salt <b>burns</b> here.")
+    share("Shared Dusk", "The sun is late.")
+    delete("Shared Dusk")
+    delete("Shared Land")
+    row("Shared").wait_for(state="detached", timeout=20_000)
+    page.evaluate("location.hash = '#/hub'")
+    page.click("[data-item^=shared-dusk-] [data-act=add]")
+    page.wait_for_selector(".pt-modal input[value=suggested]:checked", timeout=30_000)
+    assert "Shared Land" in page.inner_text(".pt-modal")
+    page.click("[data-step=people], [data-step=check]")
+    if page.locator("[data-step=add]").count() == 0 and page.locator("[data-step=check]").count():
+        page.click("[data-step=check]")
+    page.click("[data-step=add]")
+    page.wait_for_selector("[data-step=play]", timeout=30_000)
+    page.click(".pt-modal [data-close]")
+    worlds()
+    for name, rules in (("Shared Land", "Salt <b>burns</b> here."), ("Shared Dusk", "The sun is late.")):
+        row(name).click()
+        assert page.input_value("#we-rules") == rules
+        if name == "Shared Dusk":
+            assert "Shared Land" in page.evaluate("document.querySelector('#we-builds').selectedOptions[0].textContent")
+        page.click(".pt-modal [data-close]")
+
+    page.evaluate("location.hash = '#/discover'")
+    page.locator("[data-open]:has-text('Smoke Second')").first.click()
+    page.click(".pt-modal [data-act=share]")
+    fill()
+    page.click("[data-share=read]")
+    page.wait_for_selector("[data-share=send]", timeout=20_000)
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(SHOTS / "hub-share-character.png"))
+    page.keyboard.press("Escape")                                # closes the dialog, not the profile under it
+    page.wait_for_selector("[data-share]", state="detached", timeout=5_000)
+    assert page.locator(".pt-modal").count() == 1
+    page.keyboard.press("Escape")
+
+
 def main() -> int:
     SHOTS.mkdir(parents=True, exist_ok=True)
     errors: list[str] = []
@@ -676,6 +774,7 @@ def run_steps(browser, page, errors: list) -> None:
 
         if os.environ.get("WHIMSY_SMOKE") in ("hub", "hub+"):        # with a folder from tests/seed_hub.py
             hub_steps(page)
+            share_steps(page)
             if os.environ["WHIMSY_SMOKE"] == "hub":
                 return
 

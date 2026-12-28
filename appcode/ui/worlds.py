@@ -13,6 +13,7 @@ from wapyt import message
 
 from bff.campaigns import Campaigns
 from ui.common import Listeners, Modal, attr, closest, download_json, esc, failed, spawn, toast
+from ui.hub_share import ShareDialog, share_button
 from ui.timeline import TimelineEditor
 from ui.world_rows import by_setting, dates, inherited
 
@@ -229,7 +230,7 @@ class WorldEditor:
             + ('' if new else '<button class="pt-btn danger" data-delete="1">Delete</button>'
                               '<button class="pt-btn ghost" data-export="1" title="A SillyTavern World Info file '
                               'with everything Whimsy keeps inside"><i class="mdi mdi-download"></i>Export</button>'
-                              '<span class="pt-flex"></span>')
+                              + share_button(view.app) + '<span class="pt-flex"></span>')
             + '<button class="pt-btn ghost" data-close="1">Cancel</button>'
             '<button class="pt-btn primary" data-save="1">Save</button></div></div>', cls="pt-wide")
         self.modal.listeners.on(self.modal.panel, "click", self._on_click)
@@ -323,6 +324,9 @@ class WorldEditor:
             ev.preventDefault()
             rm.closest(".pt-rep-row").remove()
             self._layers()
+            return
+        if closest(ev, "[data-act=share]"):
+            spawn(ShareDialog(self.view.app, "world", self.w["id"]).open(), "share to the hub")
             return
         if closest(ev, "[data-export]"):
             spawn(self._export(), "export world")

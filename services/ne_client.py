@@ -223,7 +223,8 @@ FILE_OPS = frozenset({"import_seed_pack", "import_adventure", "export_adventure"
                       "import_world_info", "export_world_info", "import_whimsy_cast", "import_players", "export_campaign"})
 
 # The content hub's read files, maybe from an address: more than TIMEOUT, under pytincture's 30 s for a BFF call.
-HUB_OPS = frozenset({"list_hub_items", "hub_item", "hub_add", "list_hub_updates", "hub_update"})
+HUB_OPS = frozenset({"list_hub_items", "hub_item", "hub_add", "list_hub_updates", "hub_update", "world_hub_item",
+                     "template_hub_item"})
 
 
 def _timeout(op: str) -> Optional[float]:
@@ -332,6 +333,8 @@ ROUTES: Dict[str, Tuple[str, str]] = {
     "hub_add": ("POST", "/hub/add"),
     "list_hub_updates": ("GET", "/hub/updates"),
     "hub_update": ("POST", "/hub/update"),
+    "world_hub_item": ("POST", "/worlds/{world_id}/hub-item"),
+    "template_hub_item": ("POST", "/templates/{template_id}/hub-item"),
 }
 
 ZIP = {"Content-Type": "application/zip"}
@@ -667,6 +670,14 @@ class NE:
 
     async def hub_update(self, kind: str, item_id: str):
         return await self._op("hub_update", json={"kind": kind, "id": item_id})
+
+    async def world_hub_item(self, world_id: str, body: dict, preview: Optional[bool] = None):
+        """The world as a hub item: its file (bytes), which uses up a version; `preview`: {manifest, texts, picture, size,
+        left_out}, with nothing saved."""
+        return await self._op("world_hub_item", json=body, params=_q(preview=preview), world_id=world_id)
+
+    async def template_hub_item(self, template_id: str, body: dict, preview: Optional[bool] = None):
+        return await self._op("template_hub_item", json=body, params=_q(preview=preview), template_id=template_id)
 
     # ---- imports and exports ----
     async def import_template(self, body: dict):

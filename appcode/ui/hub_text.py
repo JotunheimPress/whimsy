@@ -80,6 +80,21 @@ def waits(rows: list) -> str:
             'only the narrator knows.')
 
 
+def review(texts: list) -> tuple:
+    """What goes out, for its author to read: (texts, ids and settings), what a portrait is drawn from first, since that
+    can name a real person (D-20)."""
+    def drawn(t: dict) -> bool:
+        return any(part in ("look", "appearance") for part in t["where"].split(" › "))
+    words = [t for t in texts if not t.get("id")]
+    return ([t for t in words if drawn(t)] + [t for t in words if not drawn(t)], [t for t in texts if t.get("id")])
+
+
+def not_there(names: list) -> str:
+    """What an item names that nobody could add with it yet."""
+    return (f"Not in the hub yet: {', '.join(names)}. Share them too, or whoever adds this gets it without them."
+            if names else "")
+
+
 def update_note(u: dict) -> str:
     if not u["edited"]:
         return ""

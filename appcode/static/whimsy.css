@@ -914,4 +914,9 @@ textarea.pt-prompt { width: 100%; box-sizing: border-box; resize: vertical; }
 .pt-hub-dialog p, .pt-hub-dialog h2, .pt-hub-dialog ul { margin: 0; }
 .pt-hub-dialog .pt-hub-rules p + p { margin-top: 8px; }
 .pt-hub .pt-sub { margin-bottom: 8px; }
+.pt-hub-texts { padding-left: 18px; max-height: 340px; overflow: auto; overflow-wrap: anywhere; white-space: pre-line; }
+.pt-hub-texts small { display: block; color: var(--mut); }
+.pt-hub-texts li + li { margin-top: 6px; }
+.pt-hub-portrait { max-width: 180px; border-radius: 12px; display: block; }
+#hub-out { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 600px) { .pt-hub .pt-crow { flex-wrap: wrap; } }
