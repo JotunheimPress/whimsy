@@ -435,7 +435,7 @@ async def _campaign_files(iv, cur) -> Dict[str, Any]:
     from services import cards as card_store, catalog
     v = values(iv)
     notes: List[str] = []
-    world = await _ne(catalog.world(cur, (iv.context or {}).get("world_id", "")))
+    world = await _ne(catalog.world_whole(cur, (iv.context or {}).get("world_id", "")))
     if world is None:
         raise creator.CreatorError("the world this campaign is in isn't there any more")
     names = {c["id"]: c["name"] for c in await _ne(card_store.names(cur))}

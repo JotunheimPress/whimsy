@@ -280,6 +280,9 @@ ROUTES: Dict[str, Tuple[str, str]] = {
     "export_campaign": ("GET", "/campaigns/{campaign_id}/export"),
     "campaign_scenario": ("GET", "/campaigns/{campaign_id}/scenario"),
     "campaign_story": ("GET", "/campaigns/{campaign_id}/story"),
+    "campaign_timeline": ("GET", "/campaigns/{campaign_id}/timeline"),
+    "mark_event": ("PUT", "/campaigns/{campaign_id}/timeline/{event_id}"),
+    "move_campaign": ("POST", "/campaigns/{campaign_id}/move"),
     "list_summaries": ("GET", "/campaigns/{campaign_id}/summaries"),
     "restore_summary": ("POST", "/campaigns/{campaign_id}/summaries/{index}/restore"),
     "rebuild_memory": ("POST", "/campaigns/{campaign_id}/memory/rebuild"),
@@ -535,6 +538,20 @@ class NE:
         """What the storyteller has told (STORY_CIRCLE_PLAN.md): {mode, told, complete}. Never asked for with
         `secrets`: nothing in Whimsy shows what is planned (D-2)."""
         return await self._op("campaign_story", campaign_id=campaign_id)
+
+    async def campaign_timeline(self, campaign_id: str, secrets: Optional[bool] = None):
+        """The events of the campaign's era the player's character may know, or every one with `secrets`:
+        {on, starts, ends, events}."""
+        return await self._op("campaign_timeline", params=_q(secrets=secrets), campaign_id=campaign_id)
+
+    async def mark_event(self, campaign_id: str, event_id: str, body: dict, secrets: Optional[bool] = None):
+        """What became of an event: {status, note, revision}."""
+        return await self._op("mark_event", json=body, params=_q(secrets=secrets), campaign_id=campaign_id,
+                              event_id=event_id)
+
+    async def move_campaign(self, campaign_id: str, body: dict):
+        """Play on in another world or story: {world_id, scenario_id, on, dry_run, force, revision}."""
+        return await self._op("move_campaign", json=body, campaign_id=campaign_id)
 
     async def list_summaries(self, campaign_id: str):
         return await self._op("list_summaries", campaign_id=campaign_id)

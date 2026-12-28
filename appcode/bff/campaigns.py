@@ -94,7 +94,7 @@ class Campaigns:
                           "branched": bool(c.get("branched_from"))})
         return {"ok": True, "campaigns": camps, "storyteller": await campaign_view.has_storyteller(cur),
                 "worlds": [{"id": w.id, "name": w.name, "cast": len(w.cast), "lore": len(w.lore)}
-                           for w in sorted(worlds.values(), key=lambda w: w.name.lower())],
+                           for w in sorted(catalog.played(list(worlds.values())), key=lambda w: w.name.lower())],
                 "scenarios": [{"id": s.id, "name": s.name, "world_id": s.world_id, "world": worlds[s.world_id].name,
                                "description": s.description, "persona_id": s.persona_id}
                               for s in sorted(scenarios, key=lambda s: s.name.lower())],
@@ -429,14 +429,14 @@ class Campaigns:
 
     # --- worlds ------------------------------------------------------------------
     async def worlds(self) -> dict:
-        from services import cards, catalog
+        from services import campaign_view, cards, catalog
         from whimsy_web.present import ne_failure
 
         cur = await self._cur()
         if cur is None:
             return {"ok": False, "error": "not signed in", "signed_out": True}
         try:
-            characters = await cards.names(cur)
+            characters, eras = await cards.names(cur), await campaign_view.has_eras(cur)
             worlds = await catalog.worlds(cur)
             scenarios: dict[str, list] = {}
             for sc in await catalog.presets(cur):
@@ -446,14 +446,15 @@ class Campaigns:
             if (failed := ne_failure(exc)) is None:
                 raise
             return failed
-        # `scenarios`: each world's scenario names, so the page can say what to delete first (D-10).
+        # `scenarios`: each world's scenario names, so the page can say what to delete first (D-10). `eras`: whether
+        # this narrative_engine has settings (WORLD_ERAS_PLAN.md S-2).
         return {"ok": True, "worlds": [{**w.model_dump(), "scenarios": scenarios.get(w.id, [])} for w in worlds],
-                "characters": characters}
+                "characters": characters, "eras": eras}
 
     async def save_world(self, world_id: str, fields: dict) -> dict:
         """Create (no id) or update a world from the editor's fields. Fields the editor
         doesn't show (extra, seed id) survive from the stored copy."""
-        from datetime import datetime
+        from datetime import date, datetime
 
         from models.schema import World
         from pydantic import ValidationError
@@ -469,11 +470,17 @@ class Campaigns:
                 return {"ok": False, "error": "that world no longer exists"}
             base = catalog.world_from_ne(stored) if stored is not None else World()
             data = base.model_dump()
-            for key in ("name", "description", "rules", "narrator_guidance", "relationship_mode", "cast", "lore"):
+            for key in ("name", "description", "rules", "narrator_guidance", "relationship_mode", "cast", "lore",
+                        "kind", "builds_on", "starts", "ends"):
                 if key in (fields or {}):
                     data[key] = fields[key]
             if not str(data.get("name") or "").strip():
                 return {"ok": False, "error": "a world needs a name", "field": "name"}
+            for key in ("starts", "ends"):
+                try:
+                    data[key] = date.fromisoformat(str(data[key] or "").strip()).isoformat() if data[key] else ""
+                except ValueError:
+                    return {"ok": False, "field": key, "error": f"the day it {key} should be like 1912-04-14"}
             try:
                 world = catalog.clean_world(World(**data))
             except ValidationError as exc:

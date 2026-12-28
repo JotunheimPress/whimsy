@@ -25,6 +25,29 @@ def problem(status: int, code: str, detail: str) -> httpx.Response:
                           headers={"content-type": "application/problem+json"})
 
 
+def refuse_world(fake, project: str, world_id: str, body: dict):
+    """narrative_engine's layers.check on a world being saved: its refusal, or None."""
+    worlds = fake.store("worlds", project)
+    eras = [w["name"] for w in worlds.values() if w.get("builds_on") == world_id]
+    played = [s["name"] for s in fake.store("scenarios", project).values() if s.get("world_id") == world_id]
+    on = body.get("builds_on") or ""
+    why = ""
+    if body.get("starts") and body.get("ends") and body["ends"] < body["starts"]:
+        why = "this world ends before it starts"
+    elif body.get("kind") == "setting":
+        if on:
+            why = "a setting can't build on another one"
+        elif world_id and played:
+            why = f"a setting isn't played in, and this world has {len(played)} scenario(s) ({', '.join(played)})"
+    elif world_id and eras:
+        why = f"{len(eras)} world(s) build on this setting: it can't become a world ({', '.join(eras)})"
+    elif on and on not in worlds:
+        why = "the setting this world builds on isn't in this project"
+    elif on and worlds[on].get("kind") != "setting":
+        why = f"{worlds[on]['name']} is a world, not a setting: a world can only build on a setting"
+    return problem(400, "refused", why) if why else None
+
+
 def sse(events) -> httpx.Response:
     body = "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in events)
     return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode())
@@ -119,7 +142,7 @@ class Campaigns:
                                                            body.get("scenario_id", ""), body.get("name", "")))
             items = sorted((c["campaign"] for c in store.values()), key=lambda c: c["id"])
             return httpx.Response(200, json={"items": items, "next_cursor": None})
-        if sub == "story" and self.old_engine:    # before the route: FastAPI's own 404, whatever the campaign
+        if sub in ("story", "timeline") and self.old_engine:    # before the route: FastAPI's own 404, whatever the campaign
             return httpx.Response(404, json={"detail": "Not Found"})
         if cid not in store:
             return problem(404, "not-found", "campaign not found")

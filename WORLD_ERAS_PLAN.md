@@ -41,7 +41,7 @@ None.
 - Ticket: #8
 - Done 2026-12-28: `tests/test_words.py` → 4 passed; whole suite → 510 passed, 1 skipped, 1 failed (the route list, until S-4 and S-5 use narrative_engine's new routes); 26 pictures of the screens taken in a browser, four of them phone-sized, with no "scenario" on any page and no console errors.
 
-### [ ] S-2: a world can be a setting, or build on one
+### [x] S-2: a world can be a setting, or build on one
 - Files: `appcode/ui/worlds.py`, `appcode/bff/campaigns.py`, `services/catalog.py`, `models/schema.py`,
   `tests/ne_campaigns.py`, `tests/test_campaigns_ne.py`, `tests/test_ne_client.py`.
 - Values: worlds are listed under their setting. The editor has "This is a setting", "Builds on", "Starts" and "Ends",
@@ -50,6 +50,7 @@ None.
   passes again: the campaign member and player routes it lacks go on its unused list.
 - Needs: narrative_engine S-1
 - Ticket: #9
+- Done 2026-12-28: whole suite → 520 passed, 1 skipped, the route list among them; in a browser a setting, a world in it, "Replace here", both refusals and the delete warning worked, on a phone's width too, with no console errors.
 
 ### [ ] S-3: a campaign has its own rules and says what it changes
 - Files: `appcode/ui/people.py`, `appcode/bff/people.py`, `services/catalog.py`, `models/schema.py`,
@@ -105,3 +106,8 @@ None.
   refusals say "scenario" and "campaign". Only lower-case words change, so a title keeps its own. (S-1)
 - **D-7: A campaign is still written in Presets.** "New campaign" on the Campaigns page opens that editor with a world
   already picked. Moving campaigns out of Presets would be a change of its own. (S-1)
+- **D-8: Whether narrative_engine has settings is asked once per page load** (`campaign_view.has_eras`), as for the
+  storyteller, and without them the controls aren't shown. (S-2)
+- **D-9: "Replace here" copies the setting's entry with its id,** so who knows it still counts. A setting's own cast, if a
+  world with one is made a setting, is kept but not shown: people belong to an era. (S-2)
+- **D-10: Create's AI reads a world with its setting in it** (`catalog.world_whole`), so a story it writes fits both. (S-2)

@@ -35,7 +35,7 @@ PLAYER_FIELDS = ("name", "title", "pronouns", "description", "background", "appe
                  "origin", "family", "personality", "abilities", "limitations", "secrets", "control", "guard",
                  "image", "extra")
 WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", "cast", "relationship_mode",
-                "extra", "created_at", "updated_at")
+                "kind", "builds_on", "starts", "ends", "extra", "created_at", "updated_at")
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",
                    "members", "people", "opening", "initial_state", "story", "created_at", "updated_at")
 TARGET_OUT = {"her": "core", "me": "player"}
@@ -184,6 +184,27 @@ async def worlds(cur) -> List[World]:
 async def world(cur, world_id: str) -> Optional[World]:
     d = await raw(cur, "world", world_id)
     return world_from_ne(d) if d is not None else None
+
+
+async def world_whole(cur, world_id: str) -> Optional[World]:
+    """A world as its stories have it: its setting's description, rules, narration and lore in it too, its own
+    entry standing in for the setting's by id or name (narrative_engine's layers.compose). Only for reading."""
+    w = await world(cur, world_id)
+    s = await world(cur, w.builds_on) if w is not None and w.builds_on else None
+    if s is None or s.kind != "setting":
+        return w
+
+    def name(e) -> str:
+        return " ".join(e.name.lower().split())
+    ids, names = {e.id for e in w.lore}, {name(e) for e in w.lore} - {""}
+    both = {k: "\n\n".join(t for t in (getattr(s, k).strip(), getattr(w, k).strip()) if t)
+            for k in ("description", "rules", "narrator_guidance")}
+    return w.model_copy(update={**both, "lore": [e for e in s.lore if e.id not in ids and name(e) not in names] + w.lore})
+
+
+def played(all_worlds: List[World]) -> List[World]:
+    """The worlds something can be played in: all but the settings (WORLD_ERAS_PLAN.md S-2)."""
+    return [w for w in all_worlds if w.kind != "setting"]
 
 
 # --- presets = scenarios ------------------------------------------------------------------------------------

@@ -325,6 +325,10 @@ class World(BaseModel):
     schema_version: int = 1
     id: str = Field(default_factory=_uid)
     seed_id: str = ""                    # the id it had in an imported seed pack
+    kind: str = "world"                  # or "setting": what holds in every era, not played in
+    builds_on: str = ""                  # the setting this world is one era of (its id)
+    starts: str = ""                     # its first and last day, ISO, or ""
+    ends: str = ""
     name: str = "New world"
     description: str = ""
     rules: str = ""                      # how the world works (magic, limits, tone)

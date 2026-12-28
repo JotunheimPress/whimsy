@@ -123,7 +123,7 @@ class Library:
         worlds = [{"id": w.id, "name": w.name,
                    "scenarios": [{"id": sc.id, "name": sc.name, "at_start": card_id in sc.cast}
                                  for sc in scenarios if sc.world_id == w.id]}
-                  for w in all_worlds]
+                  for w in catalog.played(all_worlds)]
         # `choices`: every world with its scenarios; `worlds`/`scenarios`: the ids they're in.
         return {"ok": True, "choices": worlds, **catalog.membership_of(card_id, all_worlds, all_presets)}
 

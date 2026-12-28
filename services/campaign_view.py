@@ -92,13 +92,23 @@ async def relay(events) -> AsyncIterator[dict]:
 
 # ---- reading campaigns -------------------------------------------------------------------------------------
 async def has_storyteller(cur) -> bool:
-    """Whether this narrative_engine has the storyteller (STORY_CIRCLE_PLAN.md S-1), so its fields are only offered
-    where they do something. Asked of a campaign that can't exist: an engine with the route refuses it with its own
+    """Whether this narrative_engine has the storyteller (STORY_CIRCLE_PLAN.md S-1)."""
+    return await _has(cur, "campaign_story")
+
+
+async def has_eras(cur) -> bool:
+    """Whether it has settings, eras and timelines (WORLD_ERAS_PLAN.md S-2)."""
+    return await _has(cur, "campaign_timeline")
+
+
+async def _has(cur, route: str) -> bool:
+    """Whether this narrative_engine has a campaign's route, so what needs it is only offered where it does
+    something. Asked of a campaign that can't exist: an engine with the route refuses it with its own
     code, one without answers a bare 404. Any other trouble is a no: a hidden field is no loss."""
     from services.ne_client import Refused
 
     try:
-        await ne(cur).campaign_story("none")
+        await getattr(ne(cur), route)("none")
     except Refused as exc:
         return exc.status == 404 and bool(exc.code)
     except Exception:  # noqa: BLE001

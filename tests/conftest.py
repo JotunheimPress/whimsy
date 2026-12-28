@@ -157,6 +157,8 @@ class FakeNE:
 
         import httpx
 
+        from tests.ne_campaigns import problem, refuse_world
+
         m = re.fullmatch(r"/api/v1/projects/([^/]+)/chat-settings", req.url.path)
         if m:
             settings = self.chat_settings.setdefault(m.group(1), {"default_player_id": ""})
@@ -194,6 +196,8 @@ class FakeNE:
                                              if len(items) > limit and shown else None})
         if item is None and req.method == "POST":
             body = json.loads(req.content)
+            if kind == "worlds" and (no := refuse_world(self, project, "", body)):
+                return no
             t = {**body, "id": uuid.uuid4().hex, "project_id": project, "created_at": now, "updated_at": now}
             if kind == "scenarios":
                 t["pack"] = None                             # a POST can't make a pack
@@ -205,6 +209,8 @@ class FakeNE:
             return httpx.Response(200, json=store[item])
         if req.method == "PUT":
             body = json.loads(req.content)
+            if kind == "worlds" and (no := refuse_world(self, project, item, body)):
+                return no
             old = store[item]                                # as narrative_engine's: only …/pack changes `pack`,
             kept = {"pack": old.get("pack")} if kind == "scenarios" else {}      # and the import tag stays
             if "adventure_pack" in (old.get("extra") or {}):
@@ -219,6 +225,9 @@ class FakeNE:
                     return httpx.Response(400, json={"type": "urn:narrative-engine:problem:refused",
                                                      "detail": f"this world still has {len(left)} scenario(s): "
                                                                f"delete them first ({', '.join(left)})"})
+                if left := [w["name"] for w in store.values() if w.get("builds_on") == item]:
+                    return problem(400, "refused", f"{len(left)} world(s) build on this setting: delete them first "
+                                                   f"({', '.join(left)})")
             if kind == "players" and self.chat_settings.get(project, {}).get("default_player_id") == item:
                 self.chat_settings[project]["default_player_id"] = ""
             del store[item]

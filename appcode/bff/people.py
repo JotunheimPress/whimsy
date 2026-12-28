@@ -187,7 +187,7 @@ class People:
                 raise
             return failed
         return {"ok": True,
-                "worlds": [{"id": w.id, "name": w.name} for w in worlds],
+                "worlds": [{"id": w.id, "name": w.name} for w in catalog.played(worlds)],
                 "presets": [p.model_dump() for p in found],
                 "characters": characters, "storyteller": await campaign_view.has_storyteller(cur),
                 "personas": [{"id": p.id, "name": p.name} for p in personas]}
