@@ -15,7 +15,8 @@ PRESET_FIELDS = ("name", "description", "character_id", "persona_id", "scenario_
                  "lore", "style", "scene_beats", "people",
                  "power_dynamic", "social_acceptance", "affection", "trust", "attraction",
                  "tension", "emotional_intimacy", "physical_willingness",
-                 "world_id", "start_date", "start_location", "cast", "members")
+                 "world_id", "start_date", "start_location", "cast", "members", "story",
+                 "starts_on", "rules", "narrator_guidance", "leaves_out", "timeline")
 
 
 @backend_for_frontend
@@ -172,7 +173,7 @@ class People:
 
     # --- presets -----------------------------------------------------------------
     async def presets(self) -> dict:
-        from services import cards, catalog
+        from services import campaign_view, cards, catalog
         from whimsy_web.present import ne_failure
 
         cur = await self._cur()
@@ -186,10 +187,18 @@ class People:
             if (failed := ne_failure(exc)) is None:
                 raise
             return failed
-        return {"ok": True,
-                "worlds": [{"id": w.id, "name": w.name} for w in worlds],
+        by_id = {w.id: w for w in worlds}
+
+        def offered(w) -> dict:
+            """A world, and what a story in it can leave out: its cast, its lore (its setting's too) and its events."""
+            return {"id": w.id, "name": w.name, "starts": w.starts, "ends": w.ends, "cast": w.cast,
+                    "lore": [{"id": e.id, "name": e.name or e.content[:60]}
+                             for e in catalog.whole(w, by_id.get(w.builds_on)).lore],
+                    "events": [{"id": e.get("id", ""), "name": e.get("name", ""), "on": e.get("on", "")} for e in w.timeline]}
+        return {"ok": True, "eras": await campaign_view.has_eras(cur),
+                "worlds": [offered(w) for w in catalog.played(worlds)],
                 "presets": [p.model_dump() for p in found],
-                "characters": characters,
+                "characters": characters, "storyteller": await campaign_view.has_storyteller(cur),
                 "personas": [{"id": p.id, "name": p.name} for p in personas]}
 
     async def save_preset(self, preset_id: str, fields: dict) -> dict:
@@ -233,6 +242,17 @@ class People:
             # Everyone in the storyline (#90); the cast at the start is always part of it.
             data["members"] = [c for c in dict.fromkeys(list(data.get("members") or []) + data["cast"])
                                if isinstance(c, str) and c in known]
+            try:
+                data["starts_on"] = catalog.iso_day(data["starts_on"])
+            except ValueError:
+                return {"ok": False, "field": "starts_on", "error": "the day it starts on should be like 1912-04-14"}
+            try:
+                data["timeline"] = catalog.clean_timeline(data["timeline"])
+            except ValueError as exc:
+                return {"ok": False, "field": "timeline", "error": str(exc)}
+            # Who is in the story isn't left out of it.
+            data["leaves_out"] = [x for x in dict.fromkeys(data.get("leaves_out") or [])
+                                  if isinstance(x, str) and x and x not in data["members"]]
             try:
                 preset = RelationshipPreset(**data)
             except ValidationError as exc:

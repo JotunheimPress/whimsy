@@ -392,6 +392,8 @@ class PresetsView:
         self.packs = {m["scenario_id"]: m["pack"] for m in packs.get("made") or []} if packs.get("ok") else {}
         self.data = r
         self.render()
+        if self.open_id == "new" and self.editor is None:          # "New campaign", on the Campaigns page
+            self.editor = PresetEditor(self, None, campaign=True)
         p = next((x for x in r.get("presets") or [] if x["id"] == self.open_id), None) if self.open_id else None
         self.open_id = ""
         if p is not None and self.editor is None:
@@ -411,13 +413,13 @@ class PresetsView:
                 + f'</span><span class="pt-crow-sub">{esc(p.get("scenario_note") or p.get("description") or "No opening note")}</span></span>'
                 f'<span class="pt-crow-meta">affection {round(p.get("affection", 0))} · trust {round(p.get("trust", 0))}</span></a>')
         self.root.innerHTML = (
-            '<div class="pt-page"><div class="pt-studio-head"><div><div class="pt-kicker">scenario seeds</div>'
+            '<div class="pt-page"><div class="pt-studio-head"><div><div class="pt-kicker">where stories start</div>'
             '<h1 class="pt-h1">Relationship <em>presets</em></h1></div>'
             '<div class="pt-studio-headbtns"><button class="pt-btn primary" data-new="1">'
             '<i class="mdi mdi-plus"></i>New preset</button></div></div>'
-            '<p class="pt-lead">A preset is a starting relationship for a scenario chat — started from a '
-            'character\'s profile → Scenario… It changes only that chat; the lasting relationship '
-            'stays as it is.</p>'
+            '<p class="pt-lead">A preset with a world is a campaign, played from the Campaigns page. One without is a '
+            'starting relationship for a one-off chat scene, started from a character\'s profile → One-off scene… '
+            'It changes only that chat; the lasting relationship stays as it is.</p>'
             f'<div class="pt-chatlist">{"".join(rows)}</div>'
             + ('' if rows else '<div class="pt-empty">No presets yet.</div>') + '</div>')
 
@@ -448,10 +450,12 @@ def _opening_row(o: dict) -> str:
 
 
 class PresetEditor:
-    def __init__(self, view: PresetsView, p) -> None:
+    def __init__(self, view: PresetsView, p, campaign: bool = False) -> None:
         self.view = view
         self.p = p or {}
         new = not p
+        if campaign and view.data.get("worlds"):
+            self.p = {"world_id": view.data["worlds"][0]["id"]}
 
         def opts(items, current, any_label):
             return f'<option value="">{any_label}</option>' + "".join(
@@ -470,7 +474,7 @@ class PresetEditor:
                                       ("story", "Story style")))
         self.modal = Modal(
             '<div class="pt-form pt-pad">'
-            f'<h2>{"New preset" if new else "Edit " + esc(self.p.get("name"))}</h2>'
+            f'<h2>{("New campaign" if campaign else "New preset") if new else "Edit " + esc(self.p.get("name"))}</h2>'
             f'<label>Name<input type="text" id="pr-name" value="{esc(self.p.get("name") or "")}" placeholder="Rainy night, old friends"></label>'
             '<div class="pt-row2">'
             f'<label>Suggested cast member<select id="pr-char">{opts(view.data.get("characters") or [], self.p.get("character_id"), "anyone")}</select></label>'
@@ -480,24 +484,24 @@ class PresetEditor:
             + self._world_html(view) + self._pack_html(view)
             + f'<label>Opening note<textarea id="pr-note" rows="2" placeholder="A storm has knocked the power out…">{esc(self.p.get("scenario_note") or "")}</textarea>'
             '</label><p class="pt-dim pt-open-tip">Shown before the greeting. An opening scene below replaces it.</p>'
-            '<h3 class="pt-sub">Opening scene <small>the first messages of a scenario chat, in order</small></h3>'
+            '<h3 class="pt-sub">Opening scene <small>the first messages, in order</small></h3>'
             '<p class="pt-dim pt-open-tip">Set the scene with the narrator, let the character speak first, leave yourself a note, '
             'or give the AI hidden setup to build toward. Without a message from the character, its greeting follows.</p>'
             f'<div class="pt-rep" id="pr-opening">{"".join(_opening_row(o) for o in self.p.get("opening") or [])}</div>'
             '<button class="pt-btn small" data-add-open="1"><i class="mdi mdi-plus"></i>Add an opening message</button>'
             f'<label>Starts in<select id="pr-style">{styles}</select></label>'
-            '<h3 class="pt-sub">Scene buttons <small>shown in this scenario\'s chats, after the built-in and the '
+            '<h3 class="pt-sub">Scene buttons <small>shown while this is played, after the built-in and the '
             'character\'s own, up to six</small></h3>'
             '<p class="pt-dim pt-open-tip">"Put in the box" lets you finish it first: write <code>&lt;who&gt;</code> '
             'where a detail goes, and it is selected for you to type over.</p>'
             f'<div class="pt-rep" id="pr-beats">{"".join(beat_row(b) for b in self.p.get("scene_beats") or [])}</div>'
             '<button class="pt-btn small" data-add-beat="1"><i class="mdi mdi-plus"></i>Add a scene button</button>'
-            '<h3 class="pt-sub">People <small>others in this scenario\'s world, joined to the character\'s own, up to twenty</small></h3>'
+            '<h3 class="pt-sub">People <small>others in this story\'s world, joined to the character\'s own, up to twenty</small></h3>'
             '<p class="pt-dim pt-open-tip">The narrator brings them in instead of strangers. On a name the character '
             'also has, this one is used in these chats.</p>'
             f'<div class="pt-rep" id="pr-people">{"".join(person_row(p) for p in self.p.get("people") or [])}</div>'
             '<button class="pt-btn small" data-add-person="1"><i class="mdi mdi-plus"></i>Add a person</button>'
-            '<h3 class="pt-sub">World notes <small>lore for this scenario\'s chats, beside the character\'s own lorebook</small></h3>'
+            '<h3 class="pt-sub">World notes <small>lore for this story only, beside the character\'s own lorebook</small></h3>'
             '<p class="pt-dim pt-open-tip">Each entry is read on its own, so make it one short, self-contained fact that '
             'names its subject: “The Gull\'s Rest is the dock tavern where smugglers meet”. '
             'With no trigger keys it is found by meaning.</p>'
@@ -512,11 +516,36 @@ class PresetEditor:
         self.modal.listeners.on(panel, "click", self._on_click)
         self.modal.listeners.on(panel, "input", self._on_input)
         self.modal.listeners.on(panel, "change", self._on_member)
+        if panel.querySelector("#pr-world"):
+            self._show_leave(set(self.p.get("leaves_out") or []))
+        box = panel.querySelector("#pr-timeline")
+        if box:
+            from ui.timeline import TimelineEditor
+            self.timeline = TimelineEditor(box, self.p.get("timeline"), [(x["id"], x["name"]) for x in
+                                           [*(view.data.get("personas") or []), *(view.data.get("characters") or [])]],
+                                           lambda: self._picked_world().get("events") or [])
 
     def _on_member(self, ev) -> None:
-        """At the start implies in the storyline; leaving the storyline leaves the start."""
+        """At the start implies in the storyline; leaving the storyline leaves the start. Who is in the story isn't
+        left out of it, either way round."""
         t = ev.target
         panel = self.modal.panel
+        if attr(t, "id") == "pr-world":
+            self._show_leave(set())
+            return
+        if attr(t, "data-leave"):
+            for flag in ("data-pmember", "data-pcast") if t.checked else ():
+                box = panel.querySelector(f'[{flag}="{attr(t, "data-leave")}"]')
+                if box:
+                    box.checked = False
+            self._count_leave()
+            return
+        who = attr(t, "data-pcast") or attr(t, "data-pmember")
+        if who and t.checked:
+            box = panel.querySelector(f'[data-leave="{who}"]')
+            if box:
+                box.checked = False
+                self._count_leave()
         if attr(t, "data-pcast") and t.checked:
             box = panel.querySelector(f'[data-pmember="{attr(t, "data-pcast")}"]')
             if box:
@@ -546,27 +575,88 @@ class PresetEditor:
             f'{" checked" if c["id"] in cast else ""}>At the start</label></div>'
             for c in view.data.get("characters") or [])
         return ('<details class="pt-world-fields"' + (" open" if wid else "") + '>'
-                '<summary>In a world, for campaigns</summary>'
+                '<summary>In a world, as a campaign</summary>'
                 f'<label>World<select id="pr-world">{wsel}</select></label>'
                 '<div class="pt-row2">'
                 f'<label>Starts at<input type="text" id="pr-start-loc" maxlength="120" value="{esc(self.p.get("start_location") or "")}" placeholder="Caer Wenallt"></label>'
-                f'<label>When<input type="text" id="pr-start-date" maxlength="80" value="{esc(self.p.get("start_date") or "")}" placeholder="1995-10-14"></label>'
+                f'<label>{"When, in words" if view.data.get("eras") else "When"}<input type="text" id="pr-start-date" maxlength="80" value="{esc(self.p.get("start_date") or "")}" placeholder="1995-10-14"></label>'
                 '</div>'
                 '<p class="pt-dim pt-open-tip"><b>Cast.</b> Who is part of this storyline (they join the '
-                'world\'s cast too), and who is in the opening scene: a campaign started from this '
-                'scenario begins with them there.</p>'
-                f'<div class="pt-member-list">{boxes}</div></details>')
+                'world\'s cast too), and who is in the opening scene: a playthrough started from this '
+                'campaign begins with them there.</p>'
+                f'<div class="pt-member-list">{boxes}</div>' + self._own_html(view) + self._story_html(view)
+                + '</details>')
+
+    def _own_html(self, view) -> str:
+        """What this story says beside its world, and what it does without (WORLD_ERAS_PLAN.md S-3)."""
+        if not view.data.get("eras"):
+            return ""
+        return ('<label>Starts on<input type="text" id="pr-starts-on" maxlength="10" '
+                f'value="{esc(self.p.get("starts_on") or "")}" placeholder="1912-04-14"></label>'
+                '<p class="pt-dim pt-open-tip" id="pr-starts-tip"></p>'
+                '<label>This story\'s rules<textarea id="pr-rules" rows="3" placeholder="True in this story, on top of '
+                f'how its world works.">{esc(self.p.get("rules") or "")}</textarea></label>'
+                '<label>How to narrate it<textarea id="pr-guide" rows="2" placeholder="Slow and quiet; let silences sit.">'
+                f'{esc(self.p.get("narrator_guidance") or "")}</textarea></label>'
+                '<details class="pt-access" id="pr-leave"><summary></summary><div id="pr-leave-list"></div></details>'
+                '<h3 class="pt-sub">This story\'s events <small>beside its world\'s timeline, each on its day</small></h3>'
+                '<div id="pr-timeline"></div>')
+
+    def _picked_world(self) -> dict:
+        wid = str(self.modal.panel.querySelector("#pr-world").value)
+        return next((w for w in self.view.data.get("worlds") or [] if w["id"] == wid), {})
+
+    def _show_leave(self, ticked) -> None:
+        """What the chosen world has that this story can do without, with `ticked` left out."""
+        panel = self.modal.panel
+        if not panel.querySelector("#pr-leave"):
+            return
+        w = self._picked_world()
+        names = {c["id"]: c["name"] for c in self.view.data.get("characters") or []}
+        groups = [("Cast", [(c, names[c]) for c in w.get("cast") or [] if c in names]),
+                  ("Lore", [(e["id"], e["name"]) for e in w.get("lore") or []]),
+                  ("Events", [(e["id"], f'{e["name"]} ({e["on"]})') for e in w.get("events") or []])]
+        panel.querySelector("#pr-leave-list").innerHTML = "".join(
+            f'<p class="pt-dim">{title}</p><div class="pt-checks">' + "".join(
+                f'<label class="pt-check plain"><input type="checkbox" data-leave="{esc(i)}"{" checked" if i in ticked else ""}>'
+                f'{esc(name)}</label>' for i, name in items) + '</div>'
+            for title, items in groups if items) or '<p class="pt-dim">This world has nothing to leave out yet.</p>'
+        panel.querySelector("#pr-starts-tip").textContent = (
+            f"A day in {w['name']}, which starts on {w['starts']}. Empty: that day." if w.get("starts") else
+            "For a world with dates: the day the story starts. This one has none.")
+        self._count_leave()
+
+    def _left_out(self) -> list:
+        return [attr(b, "data-leave") for b in self.modal.panel.querySelectorAll("[data-leave]") if b.checked]
+
+    def _count_leave(self) -> None:
+        self.modal.panel.querySelector("#pr-leave summary").textContent = (
+            f"Leave out of this story ({len(self._left_out())})")
+
+    def _story_html(self, view) -> str:
+        """What the story is about, for the storyteller (STORY_CIRCLE_PLAN.md S-1)."""
+        if not view.data.get("storyteller"):
+            return ""
+        s = self.p.get("story") or {}
+        return ('<p class="pt-dim pt-open-tip"><b>The story.</b> For the storyteller, when a playthrough uses it. '
+                'All optional: what you leave empty, it decides.</p>'
+                f'<label>The story\'s question<input type="text" id="pr-st-question" maxlength="300" '
+                f'value="{esc(s.get("question") or "")}" placeholder="Can a family that hides ever be at home?"></label>'
+                f'<label>What the player\'s character wants<input type="text" id="pr-st-want" maxlength="300" '
+                f'value="{esc(s.get("want") or "")}" placeholder="To keep the secret"></label>'
+                f'<label>What they really need (players won\'t see this)<input type="text" id="pr-st-need" '
+                f'maxlength="300" value="{esc(s.get("need") or "")}" placeholder="To be known"></label>')
 
     def _pack_html(self, view) -> str:
         """Create adventure pack, for a saved scenario with a world (ADVENTURE_PACKS_PLAN.md D-2)."""
         if not (view.data.get("worlds") or self.p.get("world_id")):
             return ""
-        head = ('<h3 class="pt-sub">Adventure pack</h3><p class="pt-dim pt-open-tip">Share this scenario and its world '
+        head = ('<h3 class="pt-sub">Adventure pack</h3><p class="pt-dim pt-open-tip">Share this campaign and its world '
                 'as a pack anyone can import and play from the start.</p>')
         if not self.p.get("id"):
-            return head + '<p class="pt-dim">Save this scenario, then make it an adventure pack.</p>'
+            return head + '<p class="pt-dim">Save this campaign, then make it an adventure pack.</p>'
         if not self.p.get("world_id"):
-            return head + '<p class="pt-dim">Pick a world to make this scenario an adventure pack.</p>'
+            return head + '<p class="pt-dim">Pick a world to make this campaign an adventure pack.</p>'
         return head + ('<button class="pt-btn small" data-pack="1"><i class="mdi mdi-package-variant"></i>'
                        f'<span data-pack-label>{self._pack_label()}</span></button>')
 
@@ -585,6 +675,9 @@ class PresetEditor:
             self.modal.panel.querySelector(f'[data-out="{key}"]').textContent = str(ev.target.value)
 
     def _on_click(self, ev) -> None:
+        if closest(ev, "#pr-timeline") and self.timeline.click(ev.target):
+            ev.preventDefault()
+            return
         if closest(ev, "[data-add-open]"):
             ev.preventDefault()
             box = self.modal.panel.querySelector("#pr-opening")
@@ -643,6 +736,14 @@ class PresetEditor:
                            "cast": [attr(b, "data-pcast") for b in panel.querySelectorAll("[data-pcast]") if b.checked],
                            "members": [attr(b, "data-pmember") for b in panel.querySelectorAll("[data-pmember]")
                                        if b.checked]})
+        if panel.querySelector("#pr-leave"):
+            fields.update({"starts_on": str(panel.querySelector("#pr-starts-on").value).strip(),
+                           "rules": str(panel.querySelector("#pr-rules").value).strip(),
+                           "narrator_guidance": str(panel.querySelector("#pr-guide").value).strip(),
+                           "leaves_out": self._left_out(), "timeline": self.timeline.value()})
+        if panel.querySelector("#pr-st-need"):
+            fields.update({"story": {k: str(panel.querySelector(f"#pr-st-{k}").value).strip()
+                                     for k in ("question", "want", "need")}})
         for el in panel.querySelectorAll("[data-key]"):
             fields[attr(el, "data-key")] = float(el.value)
         r = await People().save_preset(self.p.get("id", ""), fields)

@@ -91,9 +91,9 @@ def test_what_a_library_import_did_is_said_in_words():
                           "pairings": 3}, "left_out": {"campaigns": 0}}) == (
         "Added 2 characters, 1 persona, 1 scenario, 1 settings, 3 starting relationships.")
     assert say({"added": {}, "left_out": {"campaigns": 2}}) == (
-        "Nothing new to add. 2 campaigns in the file were left out.")
+        "Nothing new to add. 2 playthroughs in the file were left out.")
     assert say({"added": {"worlds": 1}, "left_out": {"campaigns": 1}}) == (
-        "Added 1 world. 1 campaign in the file was left out.")
+        "Added 1 world. 1 playthrough in the file was left out.")
 
 
 def test_a_file_narrative_engine_refuses_says_why_and_leaves_no_upload(cur, narrative_engine):  # noqa: F811

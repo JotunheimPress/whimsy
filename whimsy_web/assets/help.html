@@ -10,6 +10,15 @@
               character (a persona), and a narrator runs the story: the place, the time, and everyone
               you meet. The people in it remember what you did, and each knows only what they have seen
               or been told. Save, go back and branch from the <strong>Saves</strong> tab.</p>
+            <p>A <strong>campaign</strong> is a story set in a <strong>world</strong>. Each time you play it is a
+              <strong>playthrough</strong>, with its own events, so you can play the same campaign again as someone
+              else, or choose differently. The Campaigns page lists each campaign with its playthroughs under it.</p>
+            <p>A world can be a <strong>setting</strong>: what is true in every era. Worlds then build on it, one for
+              each era, and add or replace what is different. A world with dates can have a <strong>timeline</strong>.
+              Its events happen on their day unless your story changes them, and nobody in the story knows of them
+              before, except those you say. The playthrough's <strong>Timeline</strong> tab shows what has happened,
+              and lets you say that something went differently. <strong>Saves</strong> can move a playthrough to
+              another world.</p>
             <ul>
               <li><strong>Send</strong> is what you do or say. The narrator answers, unless the scene has a
                 <strong>core AI</strong>.</li>
@@ -23,11 +32,14 @@
                 (Time skip, Raise the stakes…) give the narrator a direction.</li>
               <li><strong>Another take</strong> plays the last turn again and replaces it; with text in the box
                 it becomes <strong>Rewrite with your note</strong>.</li>
-              <li>Per campaign: <strong>reply length</strong>, <strong>Suggestions</strong> (ideas for your next
+              <li>Per playthrough: <strong>reply length</strong>, <strong>Suggestions</strong> (ideas for your next
                 move) and <strong>Guard my character</strong> (removes lines that speak or act for you).</li>
               <li>End a message with a line of its own <code>(( a note ))</code> to steer that turn out of
                 character.</li>
             </ul>
+            <p><strong>The storyteller</strong> gives a playthrough a direction: something your character wants, trouble
+              on the way to it, a price, and a change. It never decides what you do, and it doesn't say what it has
+              in mind. The <strong>Story</strong> tab keeps what has happened, and turns it on or off.</p>
             <p><strong>Chat scenes</strong> are the other workflow: just you and one character, with a
               relationship that grows, and long memory. Start one from a character in Discover.
               The tips below are about the system prompt of a character's chat scenes.</p>
@@ -35,30 +47,30 @@
 
           <section>
             <h2>Sharing an adventure</h2>
-            <p>In a campaign's <strong>Saves</strong> tab, <strong>Share as an adventure pack…</strong>
-              makes one file that anyone with Whimsy can play: the world, the campaign's scenario and
-              everyone in them, for a fresh start. The story you played isn't in it.</p>
+            <p>Open a campaign in <strong>Presets</strong> and choose <strong>Create adventure pack</strong>. It
+              makes one file that anyone with Whimsy can play: the campaign, its world and everyone in them,
+              for a fresh start. The story you played isn't in it.</p>
             <ul>
-              <li>If the scenario names a persona, you can include them, with or without their secrets.</li>
+              <li>If the campaign names a persona, you can include them, with or without their secrets.</li>
               <li>The file never names your account. It does hold the world's secrets.</li>
               <li>To add one, use <strong>Import an adventure pack…</strong> on Campaigns. You see what
                 is inside first, and it always comes in as new copies.</li>
               <li><strong>Import a seed pack…</strong> takes a world written in the seed pack layout (a
-                <code>.zip</code> of <code>world.json</code>, characters, personas and scenarios). Importing
+                <code>.zip</code> of <code>world.json</code>, characters, personas and campaigns). Importing
                 it again keeps what it made the first time.</li>
-              <li><strong>Import a campaign file…</strong> takes a campaign exported from a Saves tab and
-                starts it as a new campaign.</li>
+              <li><strong>Import a playthrough file…</strong> takes a playthrough exported from a Saves tab
+                and adds it as a new one.</li>
             </ul>
           </section>
 
           <section>
             <h2>Taking your library to another Whimsy</h2>
             <p>In <strong>Settings → Your library</strong>, <strong>Export my library</strong> saves your
-              characters, personas, worlds, scenarios, settings and where each relationship starts as one
+              characters, personas, worlds, campaigns, settings and where each relationship starts as one
               <code>.zip</code> file. On another Whimsy, or another account, <strong>Import a library…</strong>
               adds it.</p>
             <ul>
-              <li>It is a clean start: campaigns, chats and memories stay where they are.</li>
+              <li>It is a clean start: playthroughs, chats and memories stay where they are.</li>
               <li>Import never replaces anything: what you already have stays as it is, and the
                 message afterwards names what was kept.</li>
               <li>Your password and other people's libraries never go in the file.</li>
@@ -78,7 +90,7 @@
               <li><strong>System prompt</strong> (yours, or the built-in roleplay default)</li>
               <li><code>About {{user}}</code> — the persona</li>
               <li>the <strong>relationship</strong> descriptor (stage, intimacy, mood)</li>
-              <li>lorebook entries → the <strong>character</strong> block (description, personality, scenario)
+              <li>lorebook entries → the <strong>character</strong> block (description, personality, situation)
                 → example dialogue</li>
               <li>memory (pinned facts + running summary)</li>
               <li>…the chat history…</li>

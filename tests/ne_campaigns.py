@@ -25,6 +25,29 @@ def problem(status: int, code: str, detail: str) -> httpx.Response:
                           headers={"content-type": "application/problem+json"})
 
 
+def refuse_world(fake, project: str, world_id: str, body: dict):
+    """narrative_engine's layers.check on a world being saved: its refusal, or None."""
+    worlds = fake.store("worlds", project)
+    eras = [w["name"] for w in worlds.values() if w.get("builds_on") == world_id]
+    played = [s["name"] for s in fake.store("scenarios", project).values() if s.get("world_id") == world_id]
+    on = body.get("builds_on") or ""
+    why = ""
+    if body.get("starts") and body.get("ends") and body["ends"] < body["starts"]:
+        why = "this world ends before it starts"
+    elif body.get("kind") == "setting":
+        if on:
+            why = "a setting can't build on another one"
+        elif world_id and played:
+            why = f"a setting isn't played in, and this world has {len(played)} scenario(s) ({', '.join(played)})"
+    elif world_id and eras:
+        why = f"{len(eras)} world(s) build on this setting: it can't become a world ({', '.join(eras)})"
+    elif on and on not in worlds:
+        why = "the setting this world builds on isn't in this project"
+    elif on and worlds[on].get("kind") != "setting":
+        why = f"{worlds[on]['name']} is a world, not a setting: a world can only build on a setting"
+    return problem(400, "refused", why) if why else None
+
+
 def sse(events) -> httpx.Response:
     body = "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in events)
     return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=body.encode())
@@ -49,6 +72,7 @@ class Campaigns:
         self.write_script = [("text", {"delta": "I wa"}), ("retry", {"echo": True}), ("text", {"delta": "I wait."}),
                              ("done", {"text": "I wait."})]
         self.facts: list = []               # the cast export's facts (the player's view)
+        self.planned: list = []             # the circles, sent only with secrets
         self.old_engine = False             # True: …/scenario answers as a narrative_engine without it
 
     # ---- the store ----
@@ -66,7 +90,9 @@ class Campaigns:
             cast[f"m-{tid}"] = member(f"m-{tid}", t.get("name", tid), template_id=tid)
         camp = {"schema_version": 1, "id": cid, "project_id": project, "name": name or worlds[world_id]["name"],
                 "world_id": world_id, "scenario_id": scenario_id, "player_id": player_id, "status": "active",
-                "state_revision": 1, "branched_from": {}, "options": {"reply_length": "", "guard": True},
+                "state_revision": 1, "branched_from": {}, "options": {"reply_length": "", "guard": True,
+                                                                    **({} if self.old_engine else
+                                                                       {"story": "off", "story_want": ""})},
                 "created_at": now, "updated_at": now}
         state = {"schema_version": 2, "campaign_id": cid, "state_revision": 1, "date": "", "scene": 1,
                  "location": (scenario or {}).get("start_location", ""), "cast": cast, "edges": [], "knowledge": [],
@@ -116,6 +142,8 @@ class Campaigns:
                                                            body.get("scenario_id", ""), body.get("name", "")))
             items = sorted((c["campaign"] for c in store.values()), key=lambda c: c["id"])
             return httpx.Response(200, json={"items": items, "next_cursor": None})
+        if sub in ("story", "timeline") and self.old_engine:    # before the route: FastAPI's own 404, whatever the campaign
+            return httpx.Response(404, json={"detail": "Not Found"})
         if cid not in store:
             return problem(404, "not-found", "campaign not found")
         c = store[cid]
@@ -161,6 +189,8 @@ class Campaigns:
             c["state"]["scene"] += 1
             if body.get("location"):
                 c["state"]["location"] = body["location"]
+            if body.get("on"):
+                c["state"]["on"] = body["on"]
             c["events"].append({"id": uuid.uuid4().hex, "type": "scene_changed", "text": "", "segments": []})
             return httpx.Response(200, json={"scene": c["state"]["scene"], "present": body.get("present") or [],
                                              "disposable": [], "revision": self.bump(c)})
@@ -172,7 +202,8 @@ class Campaigns:
             return httpx.Response(200, json={"location": standing.get("place", ""), "date": standing.get("time", ""),
                                              "scene": c["state"]["scene"], "revision": self.bump(c)})
         if sub == "options":
-            c["campaign"]["options"].update({k: v for k, v in body.items() if v is not None})
+            c["campaign"]["options"].update({k: v for k, v in body.items() if v is not None
+                                             and k in c["campaign"]["options"]})   # one it doesn't know is ignored
             return httpx.Response(200, json=c["campaign"]["options"])
         if sub == "checkpoints":
             if req.method == "POST":
@@ -191,6 +222,41 @@ class Campaigns:
             if self.old_engine:                   # a narrative_engine from before the route: FastAPI's own 404
                 return httpx.Response(404, json={"detail": "Not Found"})
             return httpx.Response(200, json=self.scenario_view(project, c, req.url.params.get("secrets") == "true"))
+        if sub == "move":
+            if body.get("revision") not in (None, c["state"]["state_revision"]):
+                return problem(409, "revision-clash", "the campaign has moved on")
+            world = self.fake.store("worlds", project).get(body["world_id"])
+            if world is None:
+                return problem(404, "not-found", "world not found")
+            held = {e["name"] for e in world.get("lore") or []}
+            old = self.fake.store("worlds", project)[c["campaign"]["world_id"]]
+            lore = [e["name"] for e in old.get("lore") or [] if e["name"] not in held]
+            cast = [m["display_name"] for m in c["state"]["cast"].values()
+                    if m["template_id"] and m["template_id"] not in (world.get("cast") or [])]
+            out = {"moved": False, "on": body.get("on") or world.get("starts", ""), "lore_missing": lore,
+                   "cast_missing": cast, "revision": c["state"]["state_revision"]}
+            if body.get("dry_run"):
+                return httpx.Response(200, json=out)
+            if lore and not body.get("force"):
+                return problem(400, "refused", f"{len(lore)} thing(s) known in this campaign aren't there")
+            c["campaign"].update(world_id=body["world_id"], scenario_id=body.get("scenario_id") or "")
+            return httpx.Response(200, json={**out, "moved": True, "revision": self.bump(c)})
+        if sub == "timeline":                     # what a test put there; secrets would bring the rest
+            out = {"on": c["state"].get("on", ""), "events": [], "coming": [], **(c.get("timeline") or {})}
+            if req.url.params.get("secrets") == "true":
+                out["events"] = [*out["events"], {"id": "hidden", "name": "THE-SECRET"}]
+            return httpx.Response(200, json=out)
+        if sub.startswith("timeline/"):
+            e = next((e for e in (c.get("timeline") or {}).get("events") or [] if e["id"] == sub[9:]), None)
+            if e is None:
+                return problem(404, "not-found", "no such event has happened yet")
+            e.update(status=body["status"] or "happened", note=body["note"])
+            return httpx.Response(200, json={"event": e, "revision": self.bump(c)})
+        if sub == "story":
+            told = c.get("story") or {"told": [], "complete": []}
+            if req.url.params.get("secrets") == "true":
+                told = {**told, "circles": self.planned}
+            return httpx.Response(200, json={"mode": c["campaign"]["options"]["story"], **told})
         if sub == "export":
             secrets = req.url.params.get("secrets") == "true"
             return httpx.Response(200, json={"format": "whimsy_cast", "version": 1,

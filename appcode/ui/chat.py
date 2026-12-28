@@ -241,7 +241,7 @@ class ChatView:
     def _hint(self) -> str:
         name = esc(self.data["card"]["name"])
         if self.data.get("scenario"):
-            tail = "A scenario: nothing here changes your lasting relationship."
+            tail = "A one-off scene: nothing here changes your lasting relationship."
         else:
             tail = f"{name} remembers you across chats."
         return f"Enter to send · Shift+Enter for a new line · {tail}"
@@ -251,7 +251,7 @@ class ChatView:
         bits = []
         if d.get("relationship"):
             bits.append(f'{d["relationship"].get("stage") or ""}'
-                        + (" (scenario)" if d.get("scenario") else ""))
+                        + (" (one-off)" if d.get("scenario") else ""))
         bits.append(f'as {d["persona"]["name"]}')
         if d.get("memories"):
             bits.append(f'{d["memories"]} memor{"ies" if d["memories"] != 1 else "y"}')

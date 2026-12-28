@@ -120,7 +120,7 @@ class Shell:
         recent = [_row(r, by_card, by_persona) for r in rows if r.get("template_id") in by_card][:30]
         # The Cast screen's filter (#90): worlds, each with its scenarios, and on every
         # cast member the ids of the worlds and scenarios they belong to.
-        worlds = lib["worlds"]
+        worlds = [w for w in lib["worlds"] if w.kind != "setting"]
         scenarios = [sc for sc in lib["presets"] if sc.world_id]
         in_worlds: dict[str, list] = {}
         in_scenarios: dict[str, list] = {}

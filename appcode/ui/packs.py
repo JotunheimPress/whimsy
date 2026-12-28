@@ -30,7 +30,7 @@ class PacksView:
         self.root = root
         root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">share and play</div>'
                           '<h1 class="pt-h1">Adventure <em>packs</em></h1>'
-                          '<p class="pt-lead">A scenario and its world, ready for anyone to import and play from the '
+                          '<p class="pt-lead">A campaign and its world, ready for anyone to import and play from the '
                           'start.</p>'
                           '<div class="pt-form-actions pt-left">'
                           '<label class="pt-btn primary" id="cp-adv"><i class="mdi mdi-package-variant"></i>'
@@ -66,7 +66,7 @@ class PacksView:
         """What the wizard picks from, loaded when Play needs it (ui/adventure.play_pack)."""
         from bff.campaigns import Campaigns
         r = await Campaigns().overview()
-        if self.root is None or failed(r, "open the new campaign"):
+        if self.root is None or failed(r, "open the new playthrough"):
             return False
         self.data = r
         return True
@@ -108,7 +108,7 @@ class PacksView:
         body.innerHTML = (
             '<h3 class="pt-sub">Made by you</h3>'
             + (f'<div class="pt-chatlist">{"".join(made)}</div>' if made else
-               '<div class="pt-empty">You haven\'t made a pack yet. Open a scenario in Presets and choose Create '
+               '<div class="pt-empty">You haven\'t made a pack yet. Open a campaign in Presets and choose Create '
                'adventure pack.</div>')
             + '<h3 class="pt-sub">Imported</h3>'
             + (f'<div class="pt-chatlist">{"".join(imported)}</div>' if imported else
@@ -164,7 +164,7 @@ class PacksView:
 
     async def _unmark(self, sid: str) -> None:
         name = (self._made(sid).get("pack") or {}).get("name") or "This pack"
-        if not await message.confirm(f"{name} stops being an adventure pack. The scenario stays as it is, and packs "
+        if not await message.confirm(f"{name} stops being an adventure pack. The campaign stays as it is, and packs "
                                      "already shared keep working.", title="Unmark the pack", ok_text="Unmark"):
             return
         if failed(await Packs().unmark(sid), "unmark the adventure pack"):

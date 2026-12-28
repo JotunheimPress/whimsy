@@ -8,7 +8,21 @@ key of cards made before then. The page is at `/whimsy/`, the server-side packag
 
 **MythWarden's single-player table**: a self-hosted **RPG campaign and character-card roleplay app**. The page is **pytincture + wapyt** (Python in the
 browser, `appcode/`), laid out after Emberfolk; plan and decision log in `PYTINCTURE_PLAN.md`. Whimsy keeps no game of
-its own:
+its own.
+
+**The screens and the code use different names** (WORLD_ERAS_PLAN.md D-1, D-2; user, 2026-12-27). Text a person reads, and
+what the AI reads in Create, uses the first column; code, addresses, BFF methods and narrative_engine keep the second.
+`tests/test_words.py` fails on "scenario" in a screen's text.
+
+| on screen | in code | |
+|---|---|---|
+| setting | world, `kind: "setting"` | what holds in every era; not played in |
+| world | world | one era |
+| campaign | scenario, preset with a world | a story in a world |
+| playthrough | campaign, `#/campaign/…` | one time it is played |
+| one-off scene | chat with a preset (`scenario`) | a chat that doesn't change the relationship |
+
+The services:
 
 | service | what it is to Whimsy |
 |---|---|

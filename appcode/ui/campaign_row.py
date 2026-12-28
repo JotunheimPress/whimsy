@@ -1,4 +1,4 @@
-"""A campaign's row on the Campaigns page (ui/campaigns.py): its subtitle and the search, as plain Python so the
+"""A playthrough's row on the Campaigns page (ui/campaigns.py): its subtitle and the search, as plain Python so the
 tests can run them (tests/test_campaigns_ne.py; CAMPAIGN_SCENARIO_PLAN.md S-3)."""
 from __future__ import annotations
 
@@ -14,6 +14,27 @@ def matches(c: dict, query: str) -> bool:
     """Every word of the search is in the campaign's name, world, scenario, character or place."""
     hay = " ".join(str(c.get(k) or "") for k in ("name", "world", "scenario", "persona", "place")).lower()
     return all(w in hay for w in str(query or "").lower().split())
+
+
+NO_CAMPAIGN = "Without a campaign"
+DELETED = "From campaigns that were deleted"
+
+
+def groups(data: dict, query: str = "") -> list:
+    """The page's sections: each campaign with its playthroughs under it, the one played last first, then those
+    nobody has played, by name; then playthroughs without one. `[{id, name, world, about, plays}]`: `id` is "" when
+    there is nothing to start. A search keeps the playthroughs it matches, and campaigns whose own name or world do."""
+    known = {s["id"]: {"id": s["id"], "name": s["name"], "world": s.get("world", ""),
+                       "about": s.get("description", ""), "plays": []} for s in data.get("scenarios") or []}
+    rest = {name: {"id": "", "name": name, "world": "", "about": "", "plays": []} for name in (NO_CAMPAIGN, DELETED)}
+    for c in sorted(data.get("campaigns") or [], key=lambda c: c.get("updated_at") or "", reverse=True):
+        if matches(c, query):
+            sid = c.get("scenario_id") or ""
+            (known.get(sid) or rest[DELETED if sid else NO_CAMPAIGN])["plays"].append(c)
+    played = sorted((g for g in known.values() if g["plays"]), key=lambda g: g["plays"][0].get("updated_at") or "",
+                    reverse=True)
+    unplayed = [g for g in known.values() if not g["plays"] and matches({"scenario": g["name"], "world": g["world"]}, query)]
+    return played + unplayed + [g for g in rest.values() if g["plays"]]
 
 
 def start_choice(arg: str, data: dict) -> tuple | None:

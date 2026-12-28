@@ -41,7 +41,7 @@ GROUPS = [
         ("story_memory", "Remember the story", "check", None,
          "Keep a running record of what happened (a short note per stretch of the chat) and of "
          "the people, places and things the story mentions, and recall them when they come up "
-         "again. Scenario chats get their own. Adds one short model call each time memory is "
+         "again. One-off scenes get their own. Adds one short model call each time memory is "
          "folded."),
         ("auto_facts_enabled", "Remember facts automatically", "check", None,
          "Pull durable facts (names, allergies, preferences) out of finished conversations into "
@@ -172,8 +172,8 @@ class SettingsView:
             '</div><p class="pt-dim">Your account is the same in every app that signs in through jp-auth.</p></section>'
             + (self._people() if me["role"] == "admin" else "") +
             '<section class="pt-sec" id="set-library"><h2>Your library <small>to move it to another Whimsy</small></h2>'
-            '<p>Export saves your characters, personas, worlds, scenarios, settings and where each relationship '
-            'starts as one file, for a clean start elsewhere: campaigns, chats and memories stay here. Import adds '
+            '<p>Export saves your characters, personas, worlds, campaigns, settings and where each relationship '
+            'starts as one file, for a clean start elsewhere: playthroughs, chats and memories stay here. Import adds '
             'a file like that to this account: anything you already have stays as it is. Passwords and other '
             'people\'s libraries never go in the file.</p>'
             '<div class="pt-row">'

@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Optional, Tuple
 from urllib.parse import quote
 
@@ -63,6 +64,15 @@ def base_url() -> str:
     return (os.environ.get("NARRATIVE_ENGINE_URL") or "http://narrative_engine:7860").rstrip("/")
 
 
+_SCREEN = {"scenario": "campaign", "campaign": "playthrough"}
+
+
+def screen_words(text: str) -> str:
+    """narrative_engine's words for a person, in the screens' names (WORLD_ERAS_PLAN.md D-1): its "scenario" is a
+    campaign here, its "campaign" a playthrough. Only in lower case: a title someone gave is theirs."""
+    return re.sub(r"(?<![\w/#-])(scenario|campaign)(?=s?\b(?!-))", lambda m: _SCREEN[m[1]], text)
+
+
 class NEError(Exception):
     pass
 
@@ -78,7 +88,7 @@ class Refused(NEError):
         self.status = status
         self.problem = problem or {}
         self.code = str(self.problem.get("type", "")).rsplit(":", 1)[-1]
-        self.detail = str(self.problem.get("detail") or self.problem.get("title") or "")
+        self.detail = screen_words(str(self.problem.get("detail") or self.problem.get("title") or ""))
         super().__init__(self.detail or f"refused ({status})")
 
 
@@ -269,6 +279,10 @@ ROUTES: Dict[str, Tuple[str, str]] = {
     "debug_campaign": ("GET", "/campaigns/{campaign_id}/debug"),
     "export_campaign": ("GET", "/campaigns/{campaign_id}/export"),
     "campaign_scenario": ("GET", "/campaigns/{campaign_id}/scenario"),
+    "campaign_story": ("GET", "/campaigns/{campaign_id}/story"),
+    "campaign_timeline": ("GET", "/campaigns/{campaign_id}/timeline"),
+    "mark_event": ("PUT", "/campaigns/{campaign_id}/timeline/{event_id}"),
+    "move_campaign": ("POST", "/campaigns/{campaign_id}/move"),
     "list_summaries": ("GET", "/campaigns/{campaign_id}/summaries"),
     "restore_summary": ("POST", "/campaigns/{campaign_id}/summaries/{index}/restore"),
     "rebuild_memory": ("POST", "/campaigns/{campaign_id}/memory/rebuild"),
@@ -519,6 +533,25 @@ class NE:
         """The scenario the campaign started from (its kept copy) and the one it names now
         (CAMPAIGN_SCENARIO_PLAN.md S-1): {started_from, current, changed, deleted, secrets_included}."""
         return await self._op("campaign_scenario", params=_q(secrets=secrets), campaign_id=campaign_id)
+
+    async def campaign_story(self, campaign_id: str):
+        """What the storyteller has told (STORY_CIRCLE_PLAN.md): {mode, told, complete}. Never asked for with
+        `secrets`: nothing in Whimsy shows what is planned (D-2)."""
+        return await self._op("campaign_story", campaign_id=campaign_id)
+
+    async def campaign_timeline(self, campaign_id: str, secrets: Optional[bool] = None):
+        """The events of the campaign's era the player's character may know, or every one with `secrets`:
+        {on, starts, ends, events}."""
+        return await self._op("campaign_timeline", params=_q(secrets=secrets), campaign_id=campaign_id)
+
+    async def mark_event(self, campaign_id: str, event_id: str, body: dict, secrets: Optional[bool] = None):
+        """What became of an event: {status, note, revision}."""
+        return await self._op("mark_event", json=body, params=_q(secrets=secrets), campaign_id=campaign_id,
+                              event_id=event_id)
+
+    async def move_campaign(self, campaign_id: str, body: dict):
+        """Play on in another world or story: {world_id, scenario_id, on, dry_run, force, revision}."""
+        return await self._op("move_campaign", json=body, campaign_id=campaign_id)
 
     async def list_summaries(self, campaign_id: str):
         return await self._op("list_summaries", campaign_id=campaign_id)

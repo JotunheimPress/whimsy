@@ -102,7 +102,7 @@ class ProfileModal:
         actions.append(f'<button class="pt-btn{"" if can_continue else " primary"}" data-act="start">'
                        '<i class="mdi mdi-message-plus-outline"></i>Start chat</button>')
         if d.get("presets"):
-            actions.append('<button class="pt-btn" data-act="scenario"><i class="mdi mdi-tune-variant"></i>Scenario…</button>')
+            actions.append('<button class="pt-btn" data-act="scenario"><i class="mdi mdi-tune-variant"></i>One-off scene…</button>')
         actions += [
             f'<a class="pt-btn" href="#/create/{esc(c["id"])}"><i class="mdi mdi-pencil-outline"></i>Edit</a>',
             '<button class="pt-btn" data-act="export"><i class="mdi mdi-export-variant"></i>Export</button>',
@@ -115,7 +115,7 @@ class ProfileModal:
         sections = []
         if d.get("relationship"):
             sections.append(self._relationship_html())
-        for title, key in (("About", "description"), ("Personality", "personality"), ("Scenario", "scenario")):
+        for title, key in (("About", "description"), ("Personality", "personality"), ("Situation", "scenario")):
             if (c.get(key) or "").strip():
                 sections.append(f'<section class="pt-prof-sec"><h3>{title}</h3>'
                                 f'<div class="pt-prose clamp" data-clamp="1">{_paras(c[key])}</div></section>')
@@ -172,7 +172,7 @@ class ProfileModal:
         edit = ('<button class="pt-btn small" data-act="membership"><i class="mdi mdi-pencil-outline"></i>'
                 'Change…</button>' if shell.get("worlds") else
                 '<p class="pt-dim">Make a world under Campaigns → Worlds to place them in one.</p>')
-        return (f'<section class="pt-prof-sec" id="pf-member"><h3>Worlds and scenarios</h3>{body}{edit}'
+        return (f'<section class="pt-prof-sec" id="pf-member"><h3>Worlds and campaigns</h3>{body}{edit}'
                 '</section>')
 
     def _greeting_html(self) -> str:
@@ -312,8 +312,8 @@ class MembershipDialog:
                 + (f'<div class="pt-member-scen">{scen}</div>' if scen else "") + '</div>')
         self.modal.set_html(
             '<div class="pt-form">'
-            f'<h2>Worlds and scenarios <span class="pt-dim">{esc(self.name)}</span></h2>'
-            '<p class="pt-dim">A world\'s cast starts as side characters in its campaigns. A scenario '
+            f'<h2>Worlds and campaigns <span class="pt-dim">{esc(self.name)}</span></h2>'
+            '<p class="pt-dim">A world\'s cast starts as side characters in its playthroughs. A campaign '
             'is a storyline in its world: being part of one places them in that world too.</p>'
             + ("".join(rows) or '<p class="pt-dim">No worlds yet.</p>')
             + '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
@@ -369,14 +369,14 @@ class ScenarioDialog:
             f'{esc(p["name"])}</option>' for p in presets)
         self.modal = Modal(
             '<div class="pt-form">'
-            f'<h2>New scenario <span class="pt-dim">with {esc(card["name"])}</span></h2>'
+            f'<h2>New one-off scene <span class="pt-dim">with {esc(card["name"])}</span></h2>'
             '<label>Persona<select id="sc-persona">' + persona_opts + '</select></label>'
             '<label>Preset<select id="sc-preset">' + preset_opts + '</select></label>'
             '<p class="pt-dim" id="sc-note"></p>'
             '<p class="pt-dim">The preset\'s relationship is a fresh start for this chat only; your lasting '
             'relationship isn\'t changed by it.</p>'
             '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
-            '<button class="pt-btn primary" data-go="1"><i class="mdi mdi-play"></i>Start scenario</button></div>'
+            '<button class="pt-btn primary" data-go="1"><i class="mdi mdi-play"></i>Start the scene</button></div>'
             '</div>', cls="pt-narrow")
         self.modal.listeners.on(self.modal.panel, "click", self._on_click)
         self.modal.listeners.on(self.modal.panel.querySelector("#sc-preset"), "change", lambda _e: self._note())
@@ -395,7 +395,7 @@ class ScenarioDialog:
 
     def _on_click(self, ev) -> None:
         if closest(ev, "[data-go]"):
-            spawn(self._go(), "start scenario")
+            spawn(self._go(), "start a one-off scene")
 
     async def _go(self) -> None:
         panel = self.modal.panel
@@ -404,7 +404,7 @@ class ScenarioDialog:
                                        str(panel.querySelector("#sc-preset").value))
         if isinstance(r, dict) and r.get("no_persona"):
             self.modal.close()               # failed() opens Personas
-        if failed(r, "start the scenario"):
+        if failed(r, "start the scene"):
             return
         self.modal.close()
         await self.app.refresh()

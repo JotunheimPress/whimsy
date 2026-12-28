@@ -64,7 +64,8 @@ def turn_event(event: str, data: Any) -> Optional[Dict[str, Any]]:
     if event == "retry":
         return {"retry": True}
     if event == "error":
-        return {"error": str(data.get("error") or data.get("detail") or "the story engine stopped")}
+        from services.ne_client import screen_words
+        return {"error": screen_words(str(data.get("error") or data.get("detail") or "the story engine stopped"))}
     if event == "done":
         return {**data, "done": True, **({"cast": cast(data["cast"])} if "cast" in data else {})}
     if event == "update":
@@ -90,6 +91,31 @@ async def relay(events) -> AsyncIterator[dict]:
 
 
 # ---- reading campaigns -------------------------------------------------------------------------------------
+async def has_storyteller(cur) -> bool:
+    """Whether this narrative_engine has the storyteller (STORY_CIRCLE_PLAN.md S-1)."""
+    return await _has(cur, "campaign_story")
+
+
+async def has_eras(cur) -> bool:
+    """Whether it has settings, eras and timelines (WORLD_ERAS_PLAN.md S-2)."""
+    return await _has(cur, "campaign_timeline")
+
+
+async def _has(cur, route: str) -> bool:
+    """Whether this narrative_engine has a campaign's route, so what needs it is only offered where it does
+    something. Asked of a campaign that can't exist: an engine with the route refuses it with its own
+    code, one without answers a bare 404. Any other trouble is a no: a hidden field is no loss."""
+    from services.ne_client import Refused
+
+    try:
+        await getattr(ne(cur), route)("none")
+    except Refused as exc:
+        return exc.status == 404 and bool(exc.code)
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
 def ne(cur):
     """The player's narrative_engine (cards.NoProject without a project)."""
     from services.cards import _ne

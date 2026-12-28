@@ -22,6 +22,8 @@ Side panel tabs:
 * **Scenario**: the scenario the campaign started from (narrative_engine's kept copy, or the scenario as it
   is now for a campaign from before), whether it changed since, its AI-only setup on request, and Start
   another campaign from it with the same character (``ui.scenario_tab``, CAMPAIGN_SCENARIO_PLAN.md).
+* **Story**: what the storyteller has told so far, and the switch for it (``ui.story_tab``,
+  STORY_CIRCLE_PLAN.md). What it plans is never sent here, nor to Debug.
 * **Saves**: pin this point, go back to an earlier one, or branch a new campaign from it.
 * **Debug**: the next turn's prompt by layer, the lore it retrieves with who knows it, and
   the last turn's raw reply with the changes accepted and rejected. Narrator-only text is
@@ -80,11 +82,13 @@ def _set_suggest(cid: str, on: bool) -> None:
         pass
 from ui.cast_filter import PRESENCE_FILTERS, TIER_FILTERS, is_filtered, select
 from ui.chat import md
+from ui.timeline import day_name
 from ui.common import (Listeners, Modal, attr, avatar_html, by_id, closest, download_json, esc, failed,
                        persona_url, portrait_url, spawn, toast)
 
 TABS = [("cast", "Cast", "mdi-account-group-outline"), ("scene", "Scene", "mdi-map-marker-outline"),
-        ("scenario", "Scenario", "mdi-book-open-page-variant-outline"),
+        ("scenario", "Campaign", "mdi-book-open-page-variant-outline"),
+        ("story", "Story", "mdi-map-marker-path"), ("timeline", "Timeline", "mdi-calendar-clock-outline"),
         ("saves", "Saves", "mdi-content-save-outline"), ("debug", "Debug", "mdi-bug-outline")]
 TIERS = [("core", "Core"), ("side", "Side characters"), ("associate", "Associates"), ("ephemeral", "Met in passing")]
 PRESENCE = {"present": "here", "nearby": "nearby", "absent": "away"}
@@ -110,6 +114,10 @@ class CampaignView:
         self.scen_secrets = False
         self.scen_req = 0                     # the latest request: an older answer is dropped
         self.scen_loading = False
+        self.told: dict = {}                  # the Story tab's answer (STORY_CIRCLE_PLAN.md S-2)
+        self.told_req = 0
+        self.times: dict = {}                 # the Timeline tab's answer (WORLD_ERAS_PLAN.md S-4)
+        self.times_req = 0
         self.listeners = Listeners()
         self.menu = ContextMenu(ContextMenuConfig(items=[MenuItem(id="x", label="…")]))
         self.menu.on_select(self._on_menu)
@@ -122,7 +130,7 @@ class CampaignView:
         self.listeners.on(root, "click", self._on_click)
         self.listeners.on(root, "change", self._on_change)
         self.listeners.on(root, "input", self._on_input)
-        spawn(self.load(), "open campaign")
+        spawn(self.load(), "open playthrough")
 
     def unmount(self) -> None:
         self.listeners.clear()
@@ -135,12 +143,12 @@ class CampaignView:
             return
         if not isinstance(r, dict) or not r.get("ok"):
             if isinstance(r, dict) and r.get("signed_out"):
-                failed(r, "open the campaign")
+                failed(r, "open the playthrough")
                 return
             self.root.innerHTML = (
                 '<div class="pt-page"><div class="pt-empty"><div class="pt-empty-ico">'
                 '<i class="mdi mdi-sword-cross"></i></div>'
-                f'{esc((r or {}).get("error") or "Could not open that campaign.")}'
+                f'{esc((r or {}).get("error") or "Could not open that playthrough.")}'
                 '<div><a class="pt-btn" href="#/campaigns">Back to campaigns</a></div></div></div>')
             return
         typed = str(by_id("cg-input").value) if (keep_input and by_id("cg-input")) else ""
@@ -160,7 +168,7 @@ class CampaignView:
     # --- layout ----------------------------------------------------------------------
     def render(self) -> None:
         tabs = "".join(f'<button class="pt-ctab" data-tab="{t}"><i class="mdi {i}"></i>{esc(label)}</button>'
-                       for t, label, i in TABS)
+                       for t, label, i in TABS if t != "story" or "story" in (self.data.get("options") or {}))
         self.root.innerHTML = (
             '<div class="pt-chat has-side">'
             '<div class="pt-chatwrap">'
@@ -351,7 +359,7 @@ class CampaignView:
         self._sync_rpbar()
         c, st = self.data["campaign"], self.data["state"]
         by_id("cg-name").textContent = c["name"]
-        where = [x for x in (st.get("location"), st.get("date")) if x]
+        where = [x for x in (st.get("location"), day_name(st.get("on")), st.get("date")) if x]
         by_id("cg-sub").textContent = " · ".join(where + [f'{self.data["world"]["name"]}, scene {st.get("scene", 1)}'])
 
     # --- the story -------------------------------------------------------------------
@@ -382,6 +390,7 @@ class CampaignView:
                            f'<div class="pt-bubble">{md(ev["text"])}</div></div></div>')
             elif ev["type"] == "narration":
                 segs = ev.get("segments") or [{"speaker": "", "member_id": "", "text": ev["text"]}]
+                out.append(f'<span class="pt-turn-mark" data-turn="{esc(ev["id"])}"></span>')
                 for s in segs:
                     out.append(self._segment_html(s))
         story = [e for e in self.data.get("events") or [] if e["type"] in ("player_action", "narration", "note")]
@@ -442,7 +451,7 @@ class CampaignView:
         inp.value = ""
         self._grow()
         action, note = (("", text) if mode else (text, ""))
-        self.task = spawn(self._stream(action, mode, note, to="" if mode else self._to()), "campaign turn")
+        self.task = spawn(self._stream(action, mode, note, to="" if mode else self._to()), "playthrough turn")
 
     # --- the helper bar (phase 9b) ---------------------------------------------------
     def _typed(self) -> str:
@@ -585,6 +594,10 @@ class CampaignView:
             spawn(self._set_option(suggest_actions=bool(el.checked)), "suggestions")
             if not el.checked:
                 self._clear_sugs()
+        elif eid == "cg-story-on":
+            spawn(self._set_option(story=bool(el.checked)), "storyteller")
+        elif eid == "cg-story-want":
+            spawn(self._set_option(story_want=str(el.value or "")), "what you want")
         elif eid == "cg-rp-guard":
             spawn(self._set_option(guard=bool(el.checked)), "guard")
 
@@ -593,9 +606,12 @@ class CampaignView:
             _set_suggest(self.cid, bool(kw["suggest_actions"]))
             self.data["options"] = {**(self.data.get("options") or {}), "suggest_actions": bool(kw["suggest_actions"])}
         else:
-            r = await Campaigns().set_options(self.cid, kw.get("reply_length"), None, kw.get("guard"))
+            r = await Campaigns().set_options(self.cid, kw.get("reply_length"), None, kw.get("guard"),
+                                              kw.get("story"), kw.get("story_want"))
             if failed(r, "save that option"):
                 self._sync_rpbar()                             # back to what is stored
+                if self.tab == "story":
+                    self._render_side()
                 return
             self.data["options"] = {**r["options"], "suggest_actions": _suggest_on(self.cid)}
         if kw.get("suggest_actions"):
@@ -711,6 +727,11 @@ class CampaignView:
             return
         for b in self.root.querySelectorAll("[data-tab]"):
             b.classList.toggle("on", attr(b, "data-tab") == self.tab)
+            if attr(b, "data-tab") == "timeline":              # only in a world with dates
+                b.hidden = not self.data["state"].get("on")
+        if self.tab == "timeline" and not self.data["state"].get("on"):
+            self.tab = "scene"
+            return self._render_side()
         if self.tab == "cast":
             body.innerHTML = self._cast_html()
         elif self.tab == "scene":
@@ -721,12 +742,67 @@ class CampaignView:
             if not self.scen and not self.scen_loading:
                 self.scen_loading, self.scen_req = True, self.scen_req + 1
                 spawn(self._load_scenario(self.scen_req, self.scen_secrets), "scenario")
+        elif self.tab == "story":
+            from ui.story_tab import tab_html
+            if not self._typing_want():                       # a reload doesn't take the words being typed
+                body.innerHTML = tab_html(self.told, self.data.get("options") or {})
+            self.told_req += 1                                # read again at every render: a turn may have told more
+            if not self._told_fresh:
+                spawn(self._load_told(self.told_req), "story")
+            self._told_fresh = False
+        elif self.tab == "timeline":
+            from ui.timeline import tab_html
+            body.innerHTML = tab_html(self.times)
+            self.times_req += 1                               # read again at every render: a turn may have moved the day
+            if not self._times_fresh:
+                spawn(self._load_times(self.times_req), "timeline")
+            self._times_fresh = False
         elif self.tab == "saves":
             body.innerHTML = self._saves_html()
         else:
             body.innerHTML = self._debug_html()
             if not self.debug:
                 spawn(self._load_debug(), "debug")
+
+    _told_fresh = False                       # the render that shows an answer doesn't ask for it again
+
+    def _typing_want(self) -> bool:
+        el = by_id("cg-story-want")
+        return bool(el) and js.document.activeElement == el
+
+    async def _load_told(self, req: int) -> None:
+        r = await Campaigns().story(self.cid)
+        if req != self.told_req or self.root is None:
+            return
+        self.told = r if isinstance(r, dict) else {"ok": False}
+        if self.tab == "story":
+            self._told_fresh = True
+            self._render_side()
+
+    _times_fresh = False
+
+    async def _load_times(self, req: int) -> None:
+        r = await Campaigns().timeline(self.cid)
+        if req != self.times_req or self.root is None:
+            return
+        self.times = r if isinstance(r, dict) else {"ok": False}
+        if self.tab == "timeline":
+            self._times_fresh = True
+            self._render_side()
+
+    async def _mark(self, event_id: str, status: str) -> None:
+        """What became of an event, by the player: how it went, that it didn't happen, or as it was written."""
+        e = next((x for x in self.times.get("events") or [] if x["id"] == event_id), {})
+        note = ""
+        if status == "changed":
+            note = await message.prompt(f"How did {e.get('name') or 'it'} go in this playthrough?", title="It went differently",
+                                        value=e.get("note") or "")
+            if note is None or not note.strip():
+                return
+        r = await Campaigns().mark_event(self.cid, event_id, status, note)
+        if failed(r, "change that event"):
+            return
+        await self.load()
 
     async def _load_scenario(self, req: int, secrets: bool) -> None:
         r = None
@@ -738,7 +814,7 @@ class CampaignView:
         if req != self.scen_req or self.root is None:
             return
         if isinstance(r, dict) and r.get("signed_out"):
-            failed(r, "read the scenario")
+            failed(r, "read the campaign")
             r = {"ok": False, "error": "You're signed out."}
         self.scen = r if isinstance(r, dict) else {"ok": False}
         if self.tab == "scenario":
@@ -839,6 +915,8 @@ class CampaignView:
         return ('<div class="pt-form">'
                 f'<label>Place<input type="text" id="cg-place" value="{esc(st.get("location") or "")}" maxlength="120"></label>'
                 f'<label>Time<input type="text" id="cg-date" value="{esc(st.get("date") or "")}" maxlength="80"></label>'
+                + (f'<label>Day<input type="text" id="cg-on" value="{esc(st.get("on") or "")}" maxlength="10" '
+                   'placeholder="1912-04-14"></label>' if "on" in st else "") +
                 f'<div class="pt-checks">{boxes or "<span class=pt-dim>Nobody else in the cast yet.</span>"}</div>'
                 '<p class="pt-dim">A new scene sends people you met in passing on their way, unless you pin them.</p>'
                 '<button class="pt-btn primary" data-newscene="1"><i class="mdi mdi-map-marker-right-outline"></i>Start a new scene</button>'
@@ -867,15 +945,19 @@ class CampaignView:
                 'placeholder="Before the vault"></label>'
                 '<button class="pt-btn primary" data-pin="1"><i class="mdi mdi-pin-outline"></i>Keep this point</button></div>'
                 '<p class="pt-dim">Every turn is kept for a while; named points are kept for good. Going back keeps '
-                'what came after in the record, out of the story. A branch is a new campaign from that point.</p>'
+                'what came after in the record, out of the story. A branch is a new playthrough from that point.</p>'
                 + "".join(rows)
                 + '<h3 class="pt-sub">Share</h3>'
-                '<p class="pt-dim">To share this story\'s start with others, make its scenario an adventure pack: '
-                'Presets → the scenario → Create adventure pack.</p>'
+                '<p class="pt-dim">To share this story\'s start with others, make its campaign an adventure pack: '
+                'Presets → the campaign → Create adventure pack.</p>'
                 '<h3 class="pt-sub">Export</h3>'
                 '<p class="pt-dim">The cast, how they stand, what you know and the story, as a file other apps can read.</p>'
                 '<label class="pt-check"><input type="checkbox" id="cg-secrets">Include hidden notes and the narrator\'s records</label>'
-                '<button class="pt-btn" data-export="1"><i class="mdi mdi-download"></i>Export the campaign</button>')
+                '<button class="pt-btn" data-export="1"><i class="mdi mdi-download"></i>Export the playthrough</button>'
+                + ('<h3 class="pt-sub">Another world</h3>'
+                   '<p class="pt-dim">Play this story on in another world or campaign. You see what would be missing '
+                   'there first.</p><button class="pt-btn" data-move-world="1"><i class="mdi mdi-earth-arrow-right"></i>'
+                   'Move to another world…</button>' if "on" in self.data["state"] else ""))
 
     def _debug_html(self) -> str:
         d = self.debug
@@ -989,6 +1071,15 @@ class CampaignView:
         if closest(ev, "[data-side]"):
             by_id("cg-side").classList.toggle("open")
             return
+        link = closest(ev, "[data-turn-link]")
+        if link:
+            target = self.root.querySelector(f'[data-turn="{attr(link, "data-turn-link")}"]')
+            if target:
+                target.scrollIntoView(js.JSON.parse('{"behavior":"smooth","block":"start"}'))
+                by_id("cg-side").classList.remove("open")      # on a phone the panel covers the story
+            else:
+                toast("That turn is further back than this page shows.", "info", 4000)
+            return
         t = closest(ev, "[data-tab]")
         if t:
             self.tab = attr(t, "data-tab")
@@ -998,6 +1089,13 @@ class CampaignView:
                 self.scen, self.scen_secrets = {}, False     # read again each time: the scenario may have changed
                 self.scen_loading = False                     # a request still out is dropped (scen_req)
             self._render_side()
+            return
+        if closest(ev, "[data-move-world]"):
+            spawn(self._pick_world(), "list your worlds")
+            return
+        mark = closest(ev, "[data-ev-mark]")
+        if mark:
+            spawn(self._mark(attr(mark, "data-ev-id"), attr(mark, "data-ev-mark")), "change an event")
             return
         if closest(ev, "[data-scen-secrets]"):
             self.scen, self.scen_secrets, self.scen_loading = {}, True, False
@@ -1020,7 +1118,7 @@ class CampaignView:
         elif closest(ev, "[data-pin]"):
             spawn(self._pin(), "pin")
         elif closest(ev, "[data-export]"):
-            spawn(self._export(), "export campaign")
+            spawn(self._export(), "export playthrough")
         elif closest(ev, "[data-redebug]"):
             self.debug = {}
             self._render_side()
@@ -1068,7 +1166,7 @@ class CampaignView:
             items += [MenuItem(id="link", label="Link a library card…", icon="mdi-card-account-details-outline"),
                       MenuItem(id="rename", label="Rename…", icon="mdi-rename-outline"),
                       MenuItem(id="merge", label="Merge into…", icon="mdi-call-merge"),
-                      MenuItem(id="notes", label="Campaign notes…", icon="mdi-note-edit-outline"),
+                      MenuItem(id="notes", label="Playthrough notes…", icon="mdi-note-edit-outline"),
                       MenuItem(id="relation", label="How they stand with you…", icon="mdi-heart-outline"),
                       MenuItem(separator=True),
                       MenuItem(id="archive", label="Archive", icon="mdi-archive-outline", danger=True)]
@@ -1140,8 +1238,8 @@ class CampaignView:
             if v is not None and sug and v.strip() == now.strip():
                 v = now                                   # kept theirs; the suggestion stays offered
         else:
-            v = await message.prompt(f"Notes about {m['display_name']} for this campaign only (the narrator sees them):",
-                                     title="Campaign notes", value=m.get("notes") or "")
+            v = await message.prompt(f"Notes about {m['display_name']} for this playthrough only (the narrator sees them):",
+                                     title="Playthrough notes", value=m.get("notes") or "")
         if v is None:
             return
         await self._change(mid, kind, text=v)
@@ -1149,7 +1247,10 @@ class CampaignView:
     async def _new_scene(self) -> None:
         body = by_id("cg-side-body")
         present = [attr(b, "data-present") for b in body.querySelectorAll("[data-present]") if b.checked]
-        r = await Campaigns().scene(self.cid, str(by_id("cg-place").value), str(by_id("cg-date").value), present)
+        on = str(by_id("cg-on").value).strip() if by_id("cg-on") else ""
+        if on == (self.data["state"].get("on") or ""):     # unchanged: the time's own words may name the day
+            on = ""
+        r = await Campaigns().scene(self.cid, str(by_id("cg-place").value), str(by_id("cg-date").value), present, on)
         if failed(r, "start a new scene"):
             return
         self._pick("")                                     # a new scene: who it is to is worked out again
@@ -1165,10 +1266,21 @@ class CampaignView:
         toast("Kept.", "success")
         await self.load()
 
+    async def _pick_world(self) -> None:
+        from ui.move import places
+        r = await Campaigns().overview()
+        if failed(r, "list your worlds") or self.root is None:
+            return
+        there = places(r, self.data["campaign"])
+        if not there:
+            toast("There is nowhere else to move to: make another world or campaign first.", "info")
+            return
+        MovePicker(self, there)
+
     async def _export(self) -> None:
         box = by_id("cg-secrets")
         r = await Campaigns().export_campaign(self.cid, bool(box and box.checked))
-        if failed(r, "export the campaign"):
+        if failed(r, "export the playthrough"):
             return
         download_json(r["name"], r["file"], "campaign")
 
@@ -1195,14 +1307,14 @@ class CampaignView:
         await self.load(keep_input=False)
 
     async def _branch(self, rev: int) -> None:
-        name = await message.prompt("A name for the new campaign:", title="Branch",
+        name = await message.prompt("A name for the new playthrough:", title="Branch",
                                     value=f'{self.data["campaign"]["name"]} (branch)')
         if name is None:
             return
         r = await Campaigns().branch(self.cid, rev, name)
-        if failed(r, "branch the campaign"):
+        if failed(r, "branch the playthrough"):
             return
-        toast("New campaign started from that point.", "success")
+        toast("New playthrough started from that point.", "success")
         spawn(self.app.refresh(), "shell")
         self.app.go(f"campaign/{r['id']}")
 
@@ -1220,7 +1332,7 @@ class CardPicker:
         self.modal = Modal(
             f'<div class="pt-form pt-pad"><h2>{esc(m.get("display_name"))}: {what}</h2>'
             '<p class="pt-dim">A side character has a library card. Link one you have, or make a new card from '
-            'what the campaign knows about them; you can fill it in later in Create.</p>'
+            'what the playthrough knows about them; you can fill it in later in Create.</p>'
             f'<label>Library card<select id="cpk-card"><option value="">Choose a card…</option>{opts}</select></label>'
             '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
             + ('' if m.get("card_id") else '<button class="pt-btn" data-make="1"><i class="mdi mdi-card-plus-outline"></i>Make a new card</button>')
@@ -1247,6 +1359,84 @@ class CardPicker:
             ok = await v._change(self.mid, "link", card_id=card_id)
         if ok:
             self.modal.close()
+
+
+class MovePicker:
+    """Move this playthrough to another world or campaign. Each choice is tried first (a dry run), and what would be
+    missing is shown before anything can be moved (WORLD_ERAS_PLAN.md S-5)."""
+
+    def __init__(self, view: CampaignView, places: list) -> None:
+        self.view, self.places = view, places
+        self.asked, self.answer = 0, {}
+        opts = "".join(f'<option value="{esc(w["id"])}">{esc(w["name"])}</option>' for w, _ in places)
+        self.modal = Modal(
+            '<div class="pt-form pt-pad"><h2>Move to another world</h2>'
+            '<p class="pt-dim">Your story goes on there, with the same people, memories and relationships. Moving can\'t '
+            'be undone from Saves, but a branch from an earlier point plays on in the old world.</p>'
+            f'<label>World<select id="mv-world">{opts}</select></label>'
+            '<label>Campaign<select id="mv-scen"></select></label>'
+            '<label>Day (optional)<input type="text" id="mv-on" maxlength="10" placeholder="1912-04-14"></label>'
+            '<div id="mv-report"></div>'
+            '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
+            '<button class="pt-btn primary" data-move="1" disabled><i class="mdi mdi-earth-arrow-right"></i>Move it</button>'
+            '</div></div>')
+        p = self.modal.panel
+        self.modal.listeners.on(p, "click", self._on_click)
+        self.modal.listeners.on(p, "change", self._on_change)
+        self._stories()
+
+    def _get(self, name: str) -> str:
+        return str(self.modal.panel.querySelector(f"#mv-{name}").value).strip()
+
+    def _stories(self) -> None:
+        stories = next((s for w, s in self.places if w["id"] == self._get("world")), [])
+        self.modal.panel.querySelector("#mv-scen").innerHTML = "".join(
+            f'<option value="{esc(s["id"]) if s else ""}">{esc(s["name"]) if s else "No campaign: just the world"}</option>'
+            for s in stories)
+        self._try()
+
+    def _on_change(self, ev) -> None:
+        if attr(ev.target, "id") == "mv-world":
+            self._stories()
+        elif attr(ev.target, "id") in ("mv-scen", "mv-on"):
+            self._try()
+
+    def _try(self) -> None:
+        self.asked += 1
+        self.answer = {}
+        self.modal.panel.querySelector("[data-move]").disabled = True
+        self.modal.panel.querySelector("#mv-report").innerHTML = '<span class="pt-spin"></span>'
+        spawn(self._look(self.asked, self._get("world"), self._get("scen"), self._get("on")), "look at that world")
+
+    async def _look(self, asked: int, world: str, scen: str, on: str) -> None:
+        r = await Campaigns().move(self.view.cid, world, scen, on)
+        if asked != self.asked or not self.modal.open:         # another choice was made meanwhile
+            return
+        from ui.move import report_html
+        r = r if isinstance(r, dict) else {"ok": False}
+        self.modal.panel.querySelector("#mv-report").innerHTML = report_html(r, self.view.data["state"].get("on") or "")
+        if r.get("ok"):
+            self.answer = {**r, "to": (world, scen, on)}
+            self.modal.panel.querySelector("[data-move]").disabled = False
+
+    def _on_click(self, ev) -> None:
+        if closest(ev, "[data-move]") and self.answer and self.answer["to"] == tuple(
+                self._get(k) for k in ("world", "scen", "on")):
+            spawn(self._move(), "move the playthrough")
+
+    async def _move(self) -> None:
+        a = self.answer
+        self.modal.panel.querySelector("[data-move]").disabled = True
+        # The revision of the dry run: a turn that came since is looked at again rather than moved unseen.
+        r = await Campaigns().move(self.view.cid, *a["to"], False, bool(a["lore_missing"]), a["revision"])
+        if failed(r, "move the playthrough"):
+            self._try()
+            return
+        self.modal.close()
+        toast("Moved. Your story goes on there.", "success")
+        self.view.scen, self.view.times = {}, {}
+        await self.view.load()
+        spawn(self.view.app.refresh(), "shell")
 
 
 class MergePicker:

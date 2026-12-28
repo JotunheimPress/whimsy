@@ -229,7 +229,7 @@ async def start_interview(req: InterviewStart, cur: Ctx = Depends(get_ctx)):
     if req.world_id:                             # the world and personas are narrative_engine's (S-9)
         from services import cards, catalog
         try:
-            world = await catalog.world(cur, req.world_id)
+            world = await catalog.world_whole(cur, req.world_id)
             if world is None:
                 raise HTTPException(404, "world not found")
             card_names = {c["id"]: c["name"] for c in await cards.names(cur)}

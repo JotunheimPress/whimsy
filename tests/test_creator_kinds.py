@@ -359,7 +359,7 @@ def test_a_campaign_that_does_not_start_leaves_its_scenario_and_says_where(cur, 
     narrative_engine.answer = refuse
     with pytest.raises(creator.CreatorError) as e:
         run(creator_kinds.CAMPAIGN.do_import(files, cur))
-    assert str(e.value) == ("the campaign didn't start: player_id names no player character. Its scenario, Arrival, "
+    assert str(e.value) == ("the playthrough didn't start: player_id names no player character. Its campaign, Arrival, "
                             "is in Presets to start it from")
     assert [s_["name"] for s_ in narrative_engine.store("scenarios", cur.project).values()] == ["Arrival"]
 

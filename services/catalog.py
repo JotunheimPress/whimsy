@@ -35,9 +35,11 @@ PLAYER_FIELDS = ("name", "title", "pronouns", "description", "background", "appe
                  "origin", "family", "personality", "abilities", "limitations", "secrets", "control", "guard",
                  "image", "extra")
 WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", "cast", "relationship_mode",
-                "extra", "created_at", "updated_at")
+                "kind", "builds_on", "starts", "ends", "timeline", "extra", "created_at", "updated_at")
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",
-                   "members", "people", "opening", "initial_state", "created_at", "updated_at")
+                   "members", "people", "opening", "initial_state", "story", "starts_on", "timeline",
+                   "rules", "narrator_guidance", "leaves_out", "created_at", "updated_at")
+TIMELINE_MAX = 200                                       # narrative_engine's models.TIMELINE_MAX
 TARGET_OUT = {"her": "core", "me": "player"}
 TARGET_IN = {v: k for k, v in TARGET_OUT.items()}
 _STORED = ("id", "project_id", "created_at", "updated_at")
@@ -155,6 +157,39 @@ async def save_persona(cur, p: Persona, base: Optional[Dict[str, Any]] = None, n
     return player_to_persona(d, in_use)
 
 
+def iso_day(v) -> str:
+    """An ISO day, or "" for nothing; anything else is a ValueError."""
+    from datetime import date
+
+    text = str(v or "").strip()
+    return date.fromisoformat(text).isoformat() if text else ""
+
+
+def clean_timeline(events) -> List[Dict[str, Any]]:
+    """Events as narrative_engine takes them, by day, each with an id. A ValueError says what to fix."""
+    out, seen = [], set()
+    for e in events or []:
+        if not isinstance(e, dict):
+            continue
+        e, name = dict(e), str(e.get("name") or "").strip() or "an event without a name"
+        for k in ("on", "until"):
+            try:
+                e[k] = iso_day(e.get(k))
+            except ValueError:
+                raise ValueError(f"{name}: its day should be like 1912-04-14") from None
+        if not e["on"]:
+            raise ValueError(f"{name} needs its day")
+        if e["until"] and e["until"] < e["on"]:
+            raise ValueError(f"{name} ends before it begins")
+        if not e.get("id") or e["id"] in seen:
+            e["id"] = uuid.uuid4().hex[:12]
+        seen.add(e["id"])
+        out.append(e)
+    if len(out) > TIMELINE_MAX:
+        raise ValueError(f"a timeline has at most {TIMELINE_MAX} events")
+    return sorted(out, key=lambda e: (e["on"], e["until"]))
+
+
 # --- worlds -------------------------------------------------------------------------------------------------
 def world_to_ne(w: World, base: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     d = w.model_dump()
@@ -184,6 +219,31 @@ async def worlds(cur) -> List[World]:
 async def world(cur, world_id: str) -> Optional[World]:
     d = await raw(cur, "world", world_id)
     return world_from_ne(d) if d is not None else None
+
+
+async def world_whole(cur, world_id: str) -> Optional[World]:
+    """A world as its stories have it: its setting's description, rules, narration and lore in it too, its own
+    entry standing in for the setting's by id or name (narrative_engine's layers.compose). Only for reading."""
+    w = await world(cur, world_id)
+    return whole(w, await world(cur, w.builds_on) if w.builds_on else None) if w is not None else None
+
+
+def whole(w: World, s: Optional[World]) -> World:
+    """`w` with its setting `s` in it (`world_whole`)."""
+    if s is None or s.kind != "setting":
+        return w
+
+    def name(e) -> str:
+        return " ".join(e.name.lower().split())
+    ids, names = {e.id for e in w.lore}, {name(e) for e in w.lore} - {""}
+    both = {k: "\n\n".join(t for t in (getattr(s, k).strip(), getattr(w, k).strip()) if t)
+            for k in ("description", "rules", "narrator_guidance")}
+    return w.model_copy(update={**both, "lore": [e for e in s.lore if e.id not in ids and name(e) not in names] + w.lore})
+
+
+def played(all_worlds: List[World]) -> List[World]:
+    """The worlds something can be played in: all but the settings (WORLD_ERAS_PLAN.md S-2)."""
+    return [w for w in all_worlds if w.kind != "setting"]
 
 
 # --- presets = scenarios ------------------------------------------------------------------------------------

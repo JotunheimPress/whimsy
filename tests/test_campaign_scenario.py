@@ -131,7 +131,7 @@ def test_a_campaign_without_a_copy_whose_scenario_cant_be_read_says_so(cur, narr
 
     monkeypatch.setattr(catalog, "raw", gone)
     r = run(b.scenario(cid))
-    assert r == {"ok": False, "error": "Could not read the scenario."}
+    assert r == {"ok": False, "error": "Could not read the campaign."}
     monkeypatch.setattr(catalog, "raw", down)
     r = run(b.scenario(cid))
     assert r["ok"] is False and r.get("error")

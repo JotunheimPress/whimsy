@@ -19,8 +19,8 @@ def delete_text(d: dict) -> str:
     """The delete dialog's text, from narrative_engine's dry run."""
     gone = d["delete"]
     lines = [f"{label}: {_names(rows)}" for label, rows in (
-        ("Campaigns", gone["campaigns"]), ("World", [gone["world"]] if gone.get("world") else []),
-        ("Scenarios", gone["scenarios"]), ("Characters", gone["characters"]), ("Persona", gone["personas"]))
+        ("Playthroughs", gone["campaigns"]), ("World", [gone["world"]] if gone.get("world") else []),
+        ("Campaigns", gone["scenarios"]), ("Characters", gone["characters"]), ("Persona", gone["personas"]))
         if rows]
     text = "This deletes:\n" + "\n".join(f"• {x}" for x in lines) if lines else "Nothing of it is left to delete."
     if d["keep"]:

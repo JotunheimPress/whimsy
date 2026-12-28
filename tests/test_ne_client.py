@@ -13,7 +13,9 @@ from services.ne_client import NE, ROUTES, Refused, ServiceDown
 
 SPEC = Path(__file__).resolve().parents[2] / "narrative_engine" / "openapi" / "v1.json"
 NOT_USED = {"list_drafts", "get_draft", "approve_draft", "reject_draft",      # the GM's drafts (D-2)
-            "campaign_player_view"}       # a player who isn't the author (narrative_engine #35); Whimsy's player is the author
+            # players who aren't the author (narrative_engine #35): Whimsy's player is the author
+            "campaign_player_view", "list_campaign_members", "set_campaign_member", "remove_campaign_member",
+            "add_campaign_player", "remove_campaign_player"}
 
 
 def run(coro):
@@ -171,7 +173,7 @@ def test_a_refusal_sent_as_a_stream_is_read_before_it_is_judged(seen):
     seen["answer"] = lambda req: sse_response(body.encode()[:20], body.encode()[20:], status=400)
     with pytest.raises(Refused) as e:
         run(collect(NE("p1").write_for_me("c1", {})))
-    assert e.value.detail == "a campaign is being played"
+    assert e.value.detail == "a playthrough is being played"
 
 
 def test_data_that_isnt_json_comes_as_text(seen):
@@ -218,7 +220,7 @@ def test_a_problem_answer_is_refused_with_its_status_code_and_words(seen):
     with pytest.raises(Refused) as e:
         run(NE("p1").delete_template("t1"))
     assert (e.value.status, e.value.code, e.value.detail, str(e.value)) == (
-        409, "in-use", "Mara is in 2 campaigns", "Mara is in 2 campaigns")
+        409, "in-use", "Mara is in 2 playthroughs", "Mara is in 2 playthroughs")
     assert (seen["requests"][0].method, seen["requests"][0].url.path) == ("DELETE", "/api/v1/projects/p1/templates/t1")
 
 
