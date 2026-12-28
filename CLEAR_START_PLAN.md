@@ -194,7 +194,7 @@ None.
   reload halfway, and playing as one of the cast.
 - Needs: S-2, S-7
 - Ticket: #27
-- Done 2026-12-28: tests/test_setup.py → 15 passed; whole suite → 620 passed, 1 skipped and the known routes test. Chromium with a stand-in model: at 1280 px all five steps typed with a reload halfway, and all five by the AI alone; at 390 px a bad answer, Stop, typing while the AI writes, a document, and playing Corwin; with the model off the help buttons are disabled and say why. Each ended in one started story after a double click, with no page errors.
+- Done 2026-12-28: tests/test_setup.py → 14 passed; whole suite → 620 passed, 1 skipped and the known routes test. Chromium with a stand-in model: at 1280 px all five steps typed with a reload halfway, and all five by the AI alone; at 390 px a bad answer, Stop, typing while the AI writes, a document, and playing Corwin; with the model off the help buttons are disabled and say why. Each ended in one started story after a double click, with no page errors.
 
 ### [ ] S-9: Tried with the real model, the guide rewritten, and live
 - Files: `whimsy_web/assets/help.html`, `README.md`, `CLAUDE.md`, `tests/smoke_web.py`.
