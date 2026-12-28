@@ -51,11 +51,12 @@ None.
 - Ticket: #15
 - Done 2026-12-27: tests as in S-1; in a browser, a marker in the planned beats was in none of the 74 answers the page got, Debug included; a told line opens its turn; no console errors; also looked at on a phone-sized window.
 
-### [ ] S-3: live on the workstation
+### [x] S-3: live on the workstation
 - **Changes a running service: ask first**, together with narrative_engine S-8. Undo: the tagged rollback image.
 - Check: the suite passes; existing playthroughs open with the story off.
 - Needs: S-2
 - Ticket: #16
+- Done 2026-12-28: live with #17; suite 537 passed; all 8 existing playthroughs have the storyteller off.
 
 ## Likely failures
 

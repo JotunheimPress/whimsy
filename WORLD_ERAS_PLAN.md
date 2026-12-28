@@ -82,12 +82,13 @@ None.
 - Ticket: #12
 - Done 2026-12-28: `tests/test_move.py` → 6 passed; whole suite → 537 passed, 1 skipped; in a browser on a real narrative_engine, Cancel left the playthrough where it was, a bad day kept "Move it" off, and a move went through.
 
-### [ ] S-6: live on the workstation
+### [x] S-6: live on the workstation
 - **Changes a running service: ask first**, together with narrative_engine S-9. S-1 may go live before
   the rest, if the owner likes it. Undo: the tagged rollback image.
 - Check: the suite passes; after the restart the owner's worlds and campaigns open.
 - Needs: S-1 to S-5
 - Ticket: #13
+- Done 2026-12-28: merged as #17 (a861743) and live; suite 537 passed; every world, campaign and playthrough is answered by narrative_engine and the sign-in page loads. Rollback image: rollback-pre-world-eras.
 
 ## Likely failures
 
