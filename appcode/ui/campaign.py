@@ -953,7 +953,11 @@ class CampaignView:
                 '<h3 class="pt-sub">Export</h3>'
                 '<p class="pt-dim">The cast, how they stand, what you know and the story, as a file other apps can read.</p>'
                 '<label class="pt-check"><input type="checkbox" id="cg-secrets">Include hidden notes and the narrator\'s records</label>'
-                '<button class="pt-btn" data-export="1"><i class="mdi mdi-download"></i>Export the playthrough</button>')
+                '<button class="pt-btn" data-export="1"><i class="mdi mdi-download"></i>Export the playthrough</button>'
+                + ('<h3 class="pt-sub">Another world</h3>'
+                   '<p class="pt-dim">Play this story on in another world or campaign. You see what would be missing '
+                   'there first.</p><button class="pt-btn" data-move-world="1"><i class="mdi mdi-earth-arrow-right"></i>'
+                   'Move to another world…</button>' if "on" in self.data["state"] else ""))
 
     def _debug_html(self) -> str:
         d = self.debug
@@ -1085,6 +1089,9 @@ class CampaignView:
                 self.scen, self.scen_secrets = {}, False     # read again each time: the scenario may have changed
                 self.scen_loading = False                     # a request still out is dropped (scen_req)
             self._render_side()
+            return
+        if closest(ev, "[data-move-world]"):
+            spawn(self._pick_world(), "list your worlds")
             return
         mark = closest(ev, "[data-ev-mark]")
         if mark:
@@ -1259,6 +1266,17 @@ class CampaignView:
         toast("Kept.", "success")
         await self.load()
 
+    async def _pick_world(self) -> None:
+        from ui.move import places
+        r = await Campaigns().overview()
+        if failed(r, "list your worlds") or self.root is None:
+            return
+        there = places(r, self.data["campaign"])
+        if not there:
+            toast("There is nowhere else to move to: make another world or campaign first.", "info")
+            return
+        MovePicker(self, there)
+
     async def _export(self) -> None:
         box = by_id("cg-secrets")
         r = await Campaigns().export_campaign(self.cid, bool(box and box.checked))
@@ -1341,6 +1359,84 @@ class CardPicker:
             ok = await v._change(self.mid, "link", card_id=card_id)
         if ok:
             self.modal.close()
+
+
+class MovePicker:
+    """Move this playthrough to another world or campaign. Each choice is tried first (a dry run), and what would be
+    missing is shown before anything can be moved (WORLD_ERAS_PLAN.md S-5)."""
+
+    def __init__(self, view: CampaignView, places: list) -> None:
+        self.view, self.places = view, places
+        self.asked, self.answer = 0, {}
+        opts = "".join(f'<option value="{esc(w["id"])}">{esc(w["name"])}</option>' for w, _ in places)
+        self.modal = Modal(
+            '<div class="pt-form pt-pad"><h2>Move to another world</h2>'
+            '<p class="pt-dim">Your story goes on there, with the same people, memories and relationships. Moving can\'t '
+            'be undone from Saves, but a branch from an earlier point plays on in the old world.</p>'
+            f'<label>World<select id="mv-world">{opts}</select></label>'
+            '<label>Campaign<select id="mv-scen"></select></label>'
+            '<label>Day (optional)<input type="text" id="mv-on" maxlength="10" placeholder="1912-04-14"></label>'
+            '<div id="mv-report"></div>'
+            '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
+            '<button class="pt-btn primary" data-move="1" disabled><i class="mdi mdi-earth-arrow-right"></i>Move it</button>'
+            '</div></div>')
+        p = self.modal.panel
+        self.modal.listeners.on(p, "click", self._on_click)
+        self.modal.listeners.on(p, "change", self._on_change)
+        self._stories()
+
+    def _get(self, name: str) -> str:
+        return str(self.modal.panel.querySelector(f"#mv-{name}").value).strip()
+
+    def _stories(self) -> None:
+        stories = next((s for w, s in self.places if w["id"] == self._get("world")), [])
+        self.modal.panel.querySelector("#mv-scen").innerHTML = "".join(
+            f'<option value="{esc(s["id"]) if s else ""}">{esc(s["name"]) if s else "No campaign: just the world"}</option>'
+            for s in stories)
+        self._try()
+
+    def _on_change(self, ev) -> None:
+        if attr(ev.target, "id") == "mv-world":
+            self._stories()
+        elif attr(ev.target, "id") in ("mv-scen", "mv-on"):
+            self._try()
+
+    def _try(self) -> None:
+        self.asked += 1
+        self.answer = {}
+        self.modal.panel.querySelector("[data-move]").disabled = True
+        self.modal.panel.querySelector("#mv-report").innerHTML = '<span class="pt-spin"></span>'
+        spawn(self._look(self.asked, self._get("world"), self._get("scen"), self._get("on")), "look at that world")
+
+    async def _look(self, asked: int, world: str, scen: str, on: str) -> None:
+        r = await Campaigns().move(self.view.cid, world, scen, on)
+        if asked != self.asked or not self.modal.open:         # another choice was made meanwhile
+            return
+        from ui.move import report_html
+        r = r if isinstance(r, dict) else {"ok": False}
+        self.modal.panel.querySelector("#mv-report").innerHTML = report_html(r, self.view.data["state"].get("on") or "")
+        if r.get("ok"):
+            self.answer = {**r, "to": (world, scen, on)}
+            self.modal.panel.querySelector("[data-move]").disabled = False
+
+    def _on_click(self, ev) -> None:
+        if closest(ev, "[data-move]") and self.answer and self.answer["to"] == tuple(
+                self._get(k) for k in ("world", "scen", "on")):
+            spawn(self._move(), "move the playthrough")
+
+    async def _move(self) -> None:
+        a = self.answer
+        self.modal.panel.querySelector("[data-move]").disabled = True
+        # The revision of the dry run: a turn that came since is looked at again rather than moved unseen.
+        r = await Campaigns().move(self.view.cid, *a["to"], False, bool(a["lore_missing"]), a["revision"])
+        if failed(r, "move the playthrough"):
+            self._try()
+            return
+        self.modal.close()
+        toast("Moved. Your story goes on there.", "success")
+        self.view.scen, self.view.times = {}, {}
+        await self.view.load()
+        spawn(self.view.app.refresh(), "shell")
 
 
 class MergePicker:

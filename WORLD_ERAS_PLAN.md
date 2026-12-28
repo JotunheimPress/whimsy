@@ -74,12 +74,13 @@ None.
 - Ticket: #11
 - Done 2026-12-28: `tests/test_timeline.py` → 9 passed; whole suite → 531 passed, 1 skipped; in a browser on a real narrative_engine, a coming event the character doesn't know of was in none of the 7 answers the playthrough's page got, and appeared once its day had passed; a timeline of 200 events opened in 0.03 s.
 
-### [ ] S-5: a playthrough can be moved
+### [x] S-5: a playthrough can be moved
 - Files: `appcode/ui/campaign.py`, `appcode/bff/campaigns.py`, `services/ne_client.py`, `tests/test_campaigns_ne.py`.
 - Values: "Move to another world…" shows the dry run first: what would be missing, by name.
 - Check: a test for each answer of the dry run; Cancel writes nothing.
 - Needs: S-2, narrative_engine S-8
 - Ticket: #12
+- Done 2026-12-28: `tests/test_move.py` → 6 passed; whole suite → 537 passed, 1 skipped; in a browser on a real narrative_engine, Cancel left the playthrough where it was, a bad day kept "Move it" off, and a move went through.
 
 ### [ ] S-6: live on the workstation
 - **Changes a running service: ask first**, together with narrative_engine S-9. S-1 may go live before
@@ -120,3 +121,7 @@ None.
   has happened and what the character was told of (its D-29). "As it was written" takes a mark back. (S-4)
 - **D-14: The scene form sends its day only when it was changed,** so "the next morning" typed as the time still moves the
   day by itself. (S-4)
+- **D-15: The names of what would be lost in a move are behind a click,** since they can be secrets that only other
+  characters know. How many there are is always shown. (S-5)
+- **D-16: "Move it" works only on the answer that was shown.** Another choice is looked at first, and a turn that came
+  meanwhile makes narrative_engine refuse it, so it is looked at again. (S-5)

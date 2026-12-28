@@ -233,6 +233,25 @@ class Campaigns:
         return {"ok": True, "mode": r.get("mode") or "off", "told": r.get("told") or [],
                 "complete": r.get("complete") or []}
 
+    async def move(self, campaign_id: str, world_id: str, scenario_id: str = "", on: str = "", dry_run: bool = True,
+                   force: bool = False, revision: int | None = None) -> dict:
+        """Play on in another world or campaign (WORLD_ERAS_PLAN.md S-5): `on`, the day it will be there, and by name
+        what someone in it knows (`lore_missing`) and who (`cast_missing`) isn't there. A `dry_run`, the default,
+        writes nothing."""
+        from services import campaign_view
+
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        try:
+            r = await campaign_view.ne(cur).move_campaign(campaign_id or "", {
+                "world_id": world_id or "", "scenario_id": scenario_id or "", "on": (on or "").strip(),
+                "dry_run": bool(dry_run), "force": bool(force), "revision": revision})
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        return {"ok": True, "moved": bool(r.get("moved")), "on": r.get("on") or "", "revision": r.get("revision"),
+                "lore_missing": r.get("lore_missing") or [], "cast_missing": r.get("cast_missing") or []}
+
     async def timeline(self, campaign_id: str) -> dict:
         """What the player's character knows of the era's events, for the Timeline tab (WORLD_ERAS_PLAN.md S-4).
         That there are others is never asked for."""

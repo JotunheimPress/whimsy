@@ -222,6 +222,25 @@ class Campaigns:
             if self.old_engine:                   # a narrative_engine from before the route: FastAPI's own 404
                 return httpx.Response(404, json={"detail": "Not Found"})
             return httpx.Response(200, json=self.scenario_view(project, c, req.url.params.get("secrets") == "true"))
+        if sub == "move":
+            if body.get("revision") not in (None, c["state"]["state_revision"]):
+                return problem(409, "revision-clash", "the campaign has moved on")
+            world = self.fake.store("worlds", project).get(body["world_id"])
+            if world is None:
+                return problem(404, "not-found", "world not found")
+            held = {e["name"] for e in world.get("lore") or []}
+            old = self.fake.store("worlds", project)[c["campaign"]["world_id"]]
+            lore = [e["name"] for e in old.get("lore") or [] if e["name"] not in held]
+            cast = [m["display_name"] for m in c["state"]["cast"].values()
+                    if m["template_id"] and m["template_id"] not in (world.get("cast") or [])]
+            out = {"moved": False, "on": body.get("on") or world.get("starts", ""), "lore_missing": lore,
+                   "cast_missing": cast, "revision": c["state"]["state_revision"]}
+            if body.get("dry_run"):
+                return httpx.Response(200, json=out)
+            if lore and not body.get("force"):
+                return problem(400, "refused", f"{len(lore)} thing(s) known in this campaign aren't there")
+            c["campaign"].update(world_id=body["world_id"], scenario_id=body.get("scenario_id") or "")
+            return httpx.Response(200, json={**out, "moved": True, "revision": self.bump(c)})
         if sub == "timeline":                     # what a test put there; secrets would bring the rest
             out = {"on": c["state"].get("on", ""), "events": [], "coming": [], **(c.get("timeline") or {})}
             if req.url.params.get("secrets") == "true":
