@@ -8,8 +8,8 @@ pytincture's session (``request.session["user"]``, the claims ``whimsy_web.auth`
 returned at login) and resolve them to that user's library, so a URL only ever serves
 the caller's own files — the same isolation the old routes get from Whimsy's cookie.
 
-Caching: a strong ETag from the card/persona file's mtime. A portrait changes only when
-its JSON is rewritten, so revalidation is a stat and a 304.
+Caching: the browser keeps a portrait and asks before each use (``whimsy_web/image_cache.py``); a strong
+ETag from the card's or persona's ``updated_at`` answers 304 while it is unchanged.
 """
 from __future__ import annotations
 
@@ -22,6 +22,8 @@ import hmac
 
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
+
+from whimsy_web.image_cache import keep
 
 router = APIRouter(prefix="/pmedia")
 
@@ -42,7 +44,7 @@ async def _ctx(request: Request):
 def _png(request: Request, data_b64: str | None, etag: str) -> Response:
     if not data_b64:
         raise HTTPException(status_code=404, detail="no image")
-    headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
+    headers = keep(request, etag)
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     try:
@@ -105,8 +107,10 @@ async def portrait_candidate(candidate_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(exc))
     except npc_client.NpcRefused as exc:
         raise HTTPException(status_code=404 if exc.status in (403, 404) else 400, detail="no such picture")
-    return Response(content=data, media_type=kind,
-                    headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
+    headers = {**keep(request, f'"{candidate_id}"'), "X-Content-Type-Options": "nosniff"}   # never redrawn
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    return Response(content=data, media_type=kind, headers=headers)
 
 
 @router.get("/persona/{persona_id}.png")

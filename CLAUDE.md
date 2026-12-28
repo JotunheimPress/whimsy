@@ -128,7 +128,8 @@ services/
 appcode/                # pytincture modules_path: whimsy.py (the page), ui/ (screens), bff/ (BFF classes),
                         #   static/whimsy.css (served at /pstatic), wapyt-99.99.99-*.whl (git-ignored)
 whimsy_web/             # server-side plain modules (never shipped to the browser): auth (login hook, ctx_for) ·
-                        #   login_page · sign_in_failover · signup · media (/pmedia) · present (shared formatting) ·
+                        #   login_page · sign_in_failover · signup · media (/pmedia) · image_cache (portraits the browser
+                        #   may keep) · present (shared formatting) ·
                         #   assets/help.html
 tests/                  # conftest.py: FakeNE (narrative_engine's routes, in memory; ne_campaigns, ne_chats, ne_files),
                         #   the fake jp-auth (fake_auth.py), and `cur`, a signed-in player; ne_helpers.put/ne_world/ne_chat
