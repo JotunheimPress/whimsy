@@ -141,7 +141,7 @@ None.
 - Ticket: #24
 - Done 2026-12-28: tests/test_adopt.py → 7 passed (the stand-in engine gets template_id, adopting twice makes one persona, the card is unchanged, an older engine gets the message and keeps none); whole suite → 565 passed, 1 skipped and the known routes test; in Chromium: Corwin's profile → Play as Corwin → the wizard with what he knows → a story as Corwin, one persona after a double click. Not run against the real narrative_engine (PR #61; S-9).
 
-### [ ] S-6: A story can be drafted, with AI help on each step
+### [x] S-6: A story can be drafted, with AI help on each step
 - Files: `services/creator_story.py` (new: the kind `story`), `services/creator.py`, `main.py`, `appcode/bff/creator.py`,
   `models/schema.py`, `tests/test_creator_story.py` (new).
 - Interfaces: `Aspect.step` (`world | era | cast | you | beginning`, "" for the other kinds). `Creator.suggest(iid, step) -> {"ideas":
@@ -158,6 +158,7 @@ None.
   fields open with "The AI's answer couldn't be read. Try again, or type it.", and no prompt holds a later step's fields.
 - Needs: nothing
 - Ticket: #25
+- Done 2026-12-28: tests/test_creator_story.py → 14 passed (ideas save nothing; a fill never touches a typed field, not even one typed while the AI works; an unreadable answer leaves the fields open with the message; no prompt holds a later step's fields); whole suite → 579 passed, 1 skipped and the known routes test. The model was a stand-in; the real one is S-9.
 
 ### [ ] S-7: "Start playing" makes it all, once
 - Files: `services/creator_story.py`, `tests/test_creator_story.py`.
@@ -228,3 +229,9 @@ None.
   list nor the persona button while there is nothing in them. The search box is off Play for the same reason. (Claude)
 - **D-17: Each part's pages are tabs at its top:** Worlds, Campaigns and Import; Cast, Personas and Portrait style; Chats and
   Starting relationships (`#/relationships`, new). `#/presets` still lists both kinds, and is in no menu. (Claude)
+- **D-18: Who you play is only ever chosen by the player.** The AI isn't asked for someone new, cast or mine, nor for which of the
+  cast. Until chosen it is someone new. What was written for one choice is put aside, not lost, when another is picked. (Claude)
+- **D-19: What is typed while the AI works is kept.** The AI's answer goes onto the draft as it is by then, and only into fields still
+  empty. The other kinds still save the draft they started from, as before. (Claude)
+- **D-20: Unfinished stories aren't listed under Create with AI,** whose page can't show them; `Creator.overview` gives them as
+  `stories`, for S-8 to show on Play. (Claude)

@@ -21,8 +21,9 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from models.schema import InterviewAnswer, InterviewEdit, InterviewSourceUpload, InterviewStart, User
-from services import creator, creator_kinds  # noqa: F401 - registers the kinds (#63)
+from models.schema import (InterviewAnswer, InterviewEdit, InterviewIdea, InterviewSourceUpload, InterviewStart,
+                           InterviewTurn, User)
+from services import creator, creator_kinds, creator_story  # noqa: F401 - registers the kinds (#63)
 from services.kobold import KoboldClient
 
 BASE = Path(__file__).parent
@@ -147,7 +148,7 @@ def _interview_view(iv) -> dict:
 _creator_tasks: set = set()                    # strong refs: the loop keeps only weak ones
 
 
-def _creator_stream(cur: Ctx, iid: str, work):
+def _creator_stream(cur: Ctx, iid: str, work, live: bool = False):
     """Run `work(iv, progress)` on the interview as a background task, relayed as SSE:
     {"progress"} lines, then {"done", "interview"} or {"error"}.
 
@@ -155,7 +156,10 @@ def _creator_stream(cur: Ctx, iid: str, work):
     stream after BFF_STREAM_MAX_SECONDS, and a long document's reading once ran past it and
     was lost (2026-11-12). While it runs, the stored interview says what it's doing
     (`working`), so a reloaded page shows it and checks back. A failed step puts the
-    interview back exactly as it was."""
+    interview back exactly as it was.
+
+    `live`: the user goes on typing meanwhile (a story's steps), so nothing is saved from a copy read before the
+    work: the marker goes on the interview as it is, and `work` returns one it read again at the end."""
     lock = _creator_locks.setdefault(f"{cur.user.id}:{iid}", asyncio.Lock())
     sent: list = []
 
@@ -173,12 +177,17 @@ def _creator_stream(cur: Ctx, iid: str, work):
 
             async def mark(text: str) -> None:
                 await progress(text)
-                marker.working = text
-                creator.save(cur.creators, marker, touch=False)
+                now = _interview(cur, iid) if live else marker
+                now.working = text
+                creator.save(cur.creators, now, touch=False)
             try:
                 out = await work(iv, mark)
             except BaseException:
-                creator.save(cur.creators, before, touch=False)
+                if live:                            # gone (deleted meanwhile): nothing to put back
+                    before = creator.load(cur.creators, iid)
+                if before is not None:
+                    before.working = ""
+                    creator.save(cur.creators, before, touch=False)
                 raise
             out.working = ""
             return creator.save(cur.creators, out)
@@ -207,12 +216,14 @@ def _creator_stream(cur: Ctx, iid: str, work):
 async def creator_kinds(cur: Ctx = Depends(get_ctx)):
     """What Create with AI can make (#63–#65 add the kinds)."""
     return [{"name": k.name, "label": k.label, "aspects": len(k.aspects), "needs_world": k.needs_world,
-             "required": sum(a.required for a in k.aspects)} for k in creator.KINDS.values()]
+             "required": sum(a.required for a in k.aspects)}
+            for k in creator.KINDS.values() if not k.steps]       # a story has its own page
 
 
 @app.get("/api/creators")
 async def list_interviews(cur: Ctx = Depends(get_ctx)):
     return [{"id": iv.id, "kind": iv.kind, "title": iv.title, "status": iv.status, "updated_at": iv.updated_at,
+             "steps": bool(getattr(creator.KINDS.get(iv.kind), "steps", None)),
              "answered": sum(1 for st in iv.aspects.values() if st.status != "open"),
              "aspects": len(iv.aspects)} for iv in creator.list_all(cur.creators)]
 
@@ -285,19 +296,33 @@ async def delete_interview(iid: str, cur: Ctx = Depends(get_ctx)):
 @app.post("/api/creators/{iid}/sources")
 async def add_interview_source(iid: str, req: InterviewSourceUpload, cur: Ctx = Depends(get_ctx)):
     """A source document: read, digested by aspect, and used to fill what it settles. SSE."""
+    stepped = bool(creator.kind_of(_interview(cur, iid)).steps)
+
     async def work(iv, progress):
         if iv.status != "asking" and iv.status != "offered":
             raise creator.CreatorError("this one is already generated")
         src = creator.add_source(cur.creators, iv, req.name, req.data_b64)
         await creator.digest(kobold, cur.creators, iv, src, progress)
         await progress("Filling in what your sources settle")
-        filled = await creator.fill_from_sources(kobold, iv)
         kind = creator.kind_of(iv)
+        if not stepped:
+            filled = await creator.fill_from_sources(kobold, iv)
+        else:                                   # only the step it was added on; the notes stay for the others
+            filled = await creator.fill_from_sources(kobold, iv, req.step) if req.step in kind.steps else []
         names = ", ".join(kind.aspect(k).label.lower() for k in filled)
         read = f"I read {src.name}." + (f" It settles {names}." if names else
                                          " It doesn't settle anything on the list yet, but I'll keep it in mind.")
+        if stepped:                             # no questions there: the page shows the step, and this line
+            now = _interview(cur, iid)
+            _still_open(now)
+            now.sources.append(src)
+            for a in creator.step_open(now, kind, req.step) if filled else []:
+                if a.key in filled:             # not one the user typed meanwhile
+                    now.aspects[a.key] = iv.aspects[a.key]
+            now.turns.append(InterviewTurn(role="ai", text=read))
+            return now
         return await creator.after_source(kobold, iv, kind, read)
-    return _creator_stream(cur, iid, work)
+    return _creator_stream(cur, iid, work, live=stepped)
 
 
 @app.post("/api/creators/{iid}/next")
@@ -333,6 +358,48 @@ async def edit_interview_aspect(iid: str, key: str, req: InterviewEdit, cur: Ctx
     except creator.CreatorError as exc:
         raise HTTPException(400, str(exc))
     return _interview_view(creator.save(cur.creators, iv))
+
+
+def _still_open(iv) -> None:
+    if iv.status in ("generated", "imported"):
+        raise HTTPException(400, "this one is already generated")
+
+
+@app.post("/api/creators/{iid}/steps/{step}/ideas")
+async def suggest_for_step(iid: str, step: str, cur: Ctx = Depends(get_ctx)):
+    """Three ideas for a step (a kind with steps). Saves nothing."""
+    iv = _interview(cur, iid)
+    _still_open(iv)
+    try:
+        return {"ideas": await creator.suggest(kobold, iv, step)}
+    except creator.CreatorError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@app.put("/api/creators/{iid}/steps/{step}")
+async def use_idea(iid: str, step: str, req: InterviewIdea, cur: Ctx = Depends(get_ctx)):
+    """An idea picked: its values, as the AI's. What the user typed stays."""
+    iv = _interview(cur, iid)
+    _still_open(iv)
+    try:
+        creator.use(iv, step, req.values)
+    except creator.CreatorError as exc:
+        raise HTTPException(400, str(exc))
+    return _interview_view(creator.save(cur.creators, iv))
+
+
+@app.post("/api/creators/{iid}/steps/{step}/fill")
+async def fill_step(iid: str, step: str, cur: Ctx = Depends(get_ctx)):
+    """Write it for me: the AI fills the step's open fields. SSE."""
+    async def work(iv, progress):
+        _still_open(iv)
+        await progress("Thinking")
+        values = await creator.fill(kobold, iv, step)
+        now = _interview(cur, iid)              # with what the user typed meanwhile
+        _still_open(now)
+        creator.use(now, step, values, only_open=True)
+        return now
+    return _creator_stream(cur, iid, work, live=True)
 
 
 @app.post("/api/creators/{iid}/generate")

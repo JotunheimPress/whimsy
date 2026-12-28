@@ -73,6 +73,14 @@ class Kind:
     do_import: Callable[[Dict[str, Any], Any], Dict[str, Any]]           # -> {"open": route, "label"}
     extra_rules: str = ""                           # what the question prompt should keep in mind
     needs_world: bool = False                       # started only from a world (a campaign, #65)
+    # For a kind filled in step by step (its aspects have a `step`; creator_story.py):
+    wanted: Optional[Callable[[Interview, str], List[str]]] = None       # the step's keys the AI may write now
+    step_rules: Optional[Callable[[Interview, str], str]] = None         # what its prompts for a step add
+    changed: Optional[Callable[[Interview, str, Any], None]] = None      # after a hand edit: (iv, key, value before)
+
+    @property
+    def steps(self) -> List[str]:
+        return list(dict.fromkeys(a.step for a in self.aspects if a.step))
 
     def aspect(self, key: str) -> Optional[Aspect]:
         return next((a for a in self.aspects if a.key == key), None)
@@ -194,10 +202,13 @@ def set_value(iv: Interview, aspect: Aspect, value: Any, status: str, note: str 
     return True
 
 
-def draft_lines(iv: Interview, kind: Kind) -> List[str]:
-    """The draft as "Label: value" lines, for prompts and the review."""
+def draft_lines(iv: Interview, kind: Kind, until: str = "") -> List[str]:
+    """The draft as "Label: value" lines, for prompts and the review. `until`: only up to and with this step."""
     out = []
+    past = kind.steps[kind.steps.index(until) + 1:] if until else []
     for a in kind.aspects:
+        if a.step in past or not a.told:
+            continue
         st = iv.aspects.get(a.key) or AspectState()
         if st.status in ("open", "skipped") or st.value is None:
             continue
@@ -298,7 +309,7 @@ def decide_prompt(iv: Interview, kind: Kind, aspects: List[Aspect]) -> str:
 
 
 def digest_prompt(kind: Kind, name: str, chunk: str, part: str) -> str:
-    lines = [f'- "{a.key}" ({a.label}): {a.hint}' for a in kind.aspects]
+    lines = [f'- "{a.key}" ({a.label}): {a.hint}' for a in kind.aspects if a.told]
     return (
         f"Someone is creating {kind.label} for Whimsy and gave you a source document, \"{name}\"{part}. "
         "Note what this text says about each of these, briefly and faithfully: no ideas of your own, "
@@ -446,13 +457,128 @@ def edit(iv: Interview, key: str, value: Any) -> Interview:
     a = kind.aspect(key)
     if a is None:
         raise CreatorError(f"{kind.label} has no {key!r}")
+    before = (iv.aspects.get(key) or AspectState()).value
     if value in (None, "", []):
         iv.aspects[key] = AspectState()
-        return iv
-    if not set_value(iv, a, value, "yours"):
+    elif coerce(a, value) == before:
+        return iv                               # a box left as it was: what the AI wrote stays the AI's
+    elif not set_value(iv, a, value, "yours"):
         raise CreatorError(f"that isn't a value for {a.label.lower()}"
                            + (f" (one of {', '.join(a.choices)})" if a.shape == "choice" else ""))
+    if kind.changed is not None:
+        kind.changed(iv, key, before)
     return iv
+
+
+# --------------------------------------------------------------------------
+# A kind filled in step by step (CLEAR_START_PLAN.md S-6): the AI helps with one step at a time
+# --------------------------------------------------------------------------
+UNREADABLE = "The AI's answer couldn't be read. Try again, or type it."
+NO_MODEL = "The AI isn't answering. You can type it yourself."
+FULL = "There's nothing here for the AI to write. Empty a box to have it written."
+IDEAS = 3
+
+
+def _step(kind: Kind, step: str) -> str:
+    if step not in kind.steps:
+        raise CreatorError(f"{kind.label} has no step {step!r}")
+    return step
+
+
+def step_writable(iv: Interview, kind: Kind, step: str) -> List[Aspect]:
+    """The step's aspects the AI may write: not the ones the user typed, and only those that go with what is
+    chosen."""
+    keys = kind.wanted(iv, step) if kind.wanted else [a.key for a in kind.aspects if a.step == step]
+    return [a for a in kind.aspects if a.step == step and a.told and a.key in keys
+            and (iv.aspects.get(a.key) or AspectState()).status != "yours"]
+
+
+def step_open(iv: Interview, kind: Kind, step: str) -> List[Aspect]:
+    return [a for a in step_writable(iv, kind, step) if (iv.aspects.get(a.key) or AspectState()).status == "open"]
+
+
+def step_prompt(iv: Interview, kind: Kind, step: str, aspects: List[Aspect], task: str, shape: str) -> str:
+    """What is settled up to this step, what the documents say about its fields, and only those fields."""
+    lines = []
+    for a in aspects:
+        lines.append(f'- "{a.key}" ({a.label}): {a.hint} Value: {_shape_line(a)}')
+        if notes := _notes(iv, a.key):
+            lines.append("  The user's documents say: " + " | ".join(notes))
+    rules = kind.step_rules(iv, step) if kind.step_rules else ""
+    return (f"You are helping someone create {kind.label} for Whimsy, a role-playing app. {kind.extra_rules}\n\n"
+            "Settled so far:\n" + ("\n".join(draft_lines(iv, kind, step)) or "(nothing yet)") + "\n\n"
+            + (rules + "\n\n" if rules else "") + task + "\n" + "\n".join(lines) + "\n\n"
+            "Where the user's documents say something, follow them. Answer with JSON only:\n" + shape)
+
+
+async def _ask_step(model, prompt: str, tokens: int) -> dict:
+    """As `_ask_json`, but it says what went wrong: here a button was pressed and is waiting for an answer."""
+    try:
+        raw = await model.generate_answer(prompt, {"max_length": tokens, "temperature": 0.7, "top_p": 0.9,
+                                                   "rep_pen": 1.05})
+    except Exception as exc:  # noqa: BLE001 - down, or it timed out
+        raise CreatorError(NO_MODEL) from exc
+    out = parse_json(raw)
+    if not isinstance(out, dict):
+        raise CreatorError(UNREADABLE)
+    return out
+
+
+def _values(kind: Kind, aspects: List[Aspect], got: Any) -> Dict[str, Any]:
+    """The model's `{key or label: value}` as values in these aspects' shapes; the rest is dropped."""
+    may, out = {a.key: a for a in aspects}, {}
+    for name, value in got.items() if isinstance(got, dict) else []:
+        a = kind.named(name)
+        if a is not None and a.key in may and (v := coerce(a, value)) is not None:
+            out[a.key] = v
+    return out
+
+
+async def suggest(model, iv: Interview, step: str) -> List[Dict[str, Any]]:
+    """Up to three ideas for a step, `[{label, set}]`. Nothing is kept until one is picked (`use`)."""
+    kind = kind_of(iv)
+    aspects = step_writable(iv, kind, _step(kind, step))
+    if not aspects:
+        raise CreatorError(FULL)
+    out = await _ask_step(model, step_prompt(
+        iv, kind, step, aspects,
+        f"Think of {IDEAS} different ideas for this step that fit what is settled. Each gives a value for every field below, "
+        "short and concrete, and a label: the idea in one plain sentence of at most 15 words.",
+        '{"ideas": [{"label": "...", "set": {"field key": value, ...}}, ...]}'), PATCH_TOKENS * 3)
+    ideas = []
+    for i in out.get("ideas") if isinstance(out.get("ideas"), list) else []:
+        values = _values(kind, aspects, i.get("set")) if isinstance(i, dict) else {}
+        if values:
+            label = " ".join(str(i.get("label") or "").split())[:160]
+            first = next(iter(values.values()))
+            ideas.append({"label": label or ("; ".join(first) if isinstance(first, list) else first)[:160], "set": values})
+    if not ideas:
+        raise CreatorError(UNREADABLE)
+    return ideas[:IDEAS]
+
+
+async def fill(model, iv: Interview, step: str) -> Dict[str, Any]:
+    """Write it for me: values for the step's open fields, and no other. The caller keeps them with `use`, on the
+    interview as it is by then: the user can type while the AI works."""
+    kind = kind_of(iv)
+    aspects = step_open(iv, kind, _step(kind, step))
+    if not aspects:
+        raise CreatorError(FULL)
+    out = await _ask_step(model, step_prompt(
+        iv, kind, step, aspects, "Write each of these so it fits what is settled, concretely and briefly:",
+        '{"set": {"field key": value, ...}}'), PATCH_TOKENS * 2)
+    values = _values(kind, aspects, out.get("set") if isinstance(out.get("set"), dict) else out)
+    if not values:
+        raise CreatorError(UNREADABLE)
+    return values
+
+
+def use(iv: Interview, step: str, values: Dict[str, Any], only_open: bool = False) -> List[str]:
+    """Keep what the AI wrote for a step, marked as the AI's. What the user typed is never replaced; with `only_open`,
+    neither is anything else. Returns the keys kept."""
+    kind = kind_of(iv)
+    may = (step_open if only_open else step_writable)(iv, kind, _step(kind, step))
+    return [a.key for a in may if a.key in values and set_value(iv, a, values[a.key], "ai")]
 
 
 # --------------------------------------------------------------------------
@@ -589,12 +715,13 @@ async def digest(model, root: Path, iv: Interview, src: InterviewSource, progres
     return src
 
 
-async def fill_from_sources(model, iv: Interview) -> List[str]:
+async def fill_from_sources(model, iv: Interview, step: str = "") -> List[str]:
     """Open aspects the sources speak to get a value from them ("source"); the interview then
-    asks only about the rest. Returns the keys filled."""
+    asks only about the rest. `step`: only that step's. Returns the keys filled."""
     kind = kind_of(iv)
+    may = {a.key for a in step_open(iv, kind, step)} if step else {a.key for a in kind.aspects}
     wanted = [a for a in kind.aspects if (iv.aspects.get(a.key) or AspectState()).status == "open"
-              and _notes(iv, a.key)]
+              and a.key in may and _notes(iv, a.key)]
     if not wanted:
         return []
     lines = [f'- "{a.key}" ({a.label}): {_shape_line(a)}\n  Notes: ' + " | ".join(_notes(iv, a.key))
