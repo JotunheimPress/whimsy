@@ -17,7 +17,8 @@ import js
 from wapyt import ContextMenu, ContextMenuConfig, MenuItem, message
 
 from bff.library import Library
-from ui.common import Modal, ago, character_deleted, attr, avatar_html, closest, esc, failed, portrait_url, spawn, toast
+from ui.common import (Modal, ago, character_deleted, attr, avatar_html, closest, esc, failed, full_size, picture_name,
+                       portrait_url, spawn, toast)
 
 AXES = [("affection", "Affection"), ("trust", "Trust"), ("attraction", "Attraction"), ("tension", "Tension")]
 
@@ -235,6 +236,8 @@ class ProfileModal:
             self.export_menu = ContextMenu(ContextMenuConfig(items=[
                 MenuItem(id="2", label="PNG card · V2 (SillyTavern, most tools)", icon="mdi-file-image-outline"),
                 MenuItem(id="3", label="PNG card · V3", icon="mdi-file-image-outline"),
+                *([MenuItem(id="portrait", label="Portrait only · full size", icon="mdi-image-outline")]
+                  if self.data["card"].get("has_portrait") else []),
             ]))
             self.export_menu.on_select(lambda p: self._download((p or {}).get("id") or "2"))
         rect = button.getBoundingClientRect()
@@ -244,6 +247,9 @@ class ProfileModal:
         a = js.document.createElement("a")
         a.href = f"/pmedia/card/{js.encodeURIComponent(self.card_id)}/export.png?version={version}"
         a.download = ""
+        if version == "portrait":
+            a.href = full_size(portrait_url(self.card_id))
+            a.download = picture_name(self.data["card"]["name"])
         js.document.body.appendChild(a)
         a.click()
         a.remove()

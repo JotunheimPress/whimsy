@@ -344,6 +344,13 @@ def _request(cur):
     return SimpleNamespace(session={"user": cur.claims}, headers={})
 
 
+def test_a_candidate_that_cannot_be_shrunk_is_sent_as_it_is(setup):
+    got = run(media.portrait_candidate("c2", _request(setup.cur), size="small"))          # the fake's bytes are no real WebP
+    assert got.media_type == "image/webp" and got.body.startswith(b"RIFF")
+    whole = run(media.portrait_candidate("c2", _request(setup.cur)))
+    assert whole.headers["etag"] != got.headers["etag"]
+
+
 def test_a_candidate_picture_is_served_with_its_type_to_its_player_only(setup):
     s = setup
     got = run(media.portrait_candidate("c2", _request(s.cur)))

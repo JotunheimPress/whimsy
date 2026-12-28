@@ -31,10 +31,11 @@ def player(browser, jp_auth, narrative_engine):  # noqa: F811
     return browser
 
 
-@pytest.mark.parametrize("url", ["/pmedia/card/c1.png", "/pmedia/persona/p1.png"])
+@pytest.mark.parametrize("url", ["/pmedia/card/c1.webp", "/pmedia/persona/p1.webp", "/pmedia/card/c1.png",
+                                 "/pmedia/persona/p1.png"])
 def test_a_portrait_is_kept_and_only_asked_about(player, url):
     first = player.get(url)
-    assert first.status_code == 200 and first.headers["content-type"] == "image/png"
+    assert first.status_code == 200 and first.headers["content-type"] == f"image/{url[-4:].strip('.')}"
     assert first.headers["cache-control"] == "private, no-cache"
     assert "vary" not in first.headers and "pragma" not in first.headers
     again = player.get(url, headers={"if-none-match": first.headers["etag"]})
@@ -81,10 +82,19 @@ def common(monkeypatch):
 
 
 def test_every_screen_uses_the_same_address(common):
-    assert common.portrait_url("c1") == "/pmedia/card/c1.png"
+    assert common.portrait_url("c1") == "/pmedia/card/c1.webp"
     seen = common.portrait_url("c1", "2026-12-01T10:00")
-    assert seen == "/pmedia/card/c1.png?v=2026-12-01T10%3A00" == common.portrait_url("c1")
+    assert seen == "/pmedia/card/c1.webp?v=2026-12-01T10%3A00" == common.portrait_url("c1")
     assert common.portrait_url("c1", "2026-12-02") == common.portrait_url("c1") != seen
-    assert common.portrait_url("c2") == "/pmedia/card/c2.png"
+    assert common.portrait_url("c2") == "/pmedia/card/c2.webp"
     before = common.persona_url("p1")
     assert before == common.persona_url("p1") != common.persona_url("p1", "5") == common.persona_url("p1")
+
+
+def test_a_download_is_the_full_picture_under_the_characters_name(common):
+    url = common.portrait_url("c1", "5")
+    assert common.full_size(url) == "/pmedia/card/c1.png?v=5"
+    assert common.picture_name('Mara "the/Lamp": Vey.') == "Mara the Lamp Vey.png"
+    assert common.picture_name("..") == "portrait.png"
+    assert 'href="/pmedia/card/c1.png?v=5"' in common.download_html("Mara", url)
+    assert " hidden" in common.download_html("Mara", "") and "href" not in common.download_html("Mara", "")

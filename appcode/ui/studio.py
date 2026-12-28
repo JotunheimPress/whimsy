@@ -26,7 +26,7 @@ from wapyt import message
 from bff.library import Library
 from bff.studio import Studio
 from ui.common import (Listeners, character_deleted, ago, attr, avatar_html, beat_row, by_id, closest, csrf_token,
-                       esc, failed, lore_row, person_row, portrait_url, read_beats, read_lore,
+                       download_html, esc, failed, full_size, lore_row, person_row, portrait_url, read_beats, read_lore,
                        read_people, spawn, toast, waiting)
 
 
@@ -241,6 +241,7 @@ class StudioView:
             '<label class="pt-btn small"><i class="mdi mdi-image-plus"></i>Choose portrait'
             '<input type="file" id="st-portrait-file" accept="image/*" hidden></label>'
             f'<button class="pt-btn small ghost" data-act="remove-portrait"{"" if portrait else " hidden"}>Remove</button>'
+            + download_html(c.get("name") or "", portrait)
             + '<small class="pt-dim">Shown on cards and in chat. Stored as PNG.'
             + (' Generate one under Looks.' if c.get("npc_maker") else "") + '</small>'
             '</div></div>'
@@ -572,8 +573,9 @@ class StudioView:
         name = esc(self.data["card"].get("name") or "")
         box.innerHTML = "".join(
             f'<figure class="pt-cand{" on" if c.get("approved_at") else ""}" data-cand="{esc(c["id"])}">'
-            f'<img src="{esc(c["url"])}" alt="A portrait of {name}" loading="lazy" '
-            f'title="{esc(c["family"])} · seed {c["seed"]}">'
+            f'<a href="{esc(c["url"])}" target="_blank" rel="noopener" title="{esc(c["family"])} · seed {c["seed"]}. '
+            'Open it full size">'
+            f'<img src="{esc(c["url"])}?size=small" alt="A portrait of {name}" loading="lazy"></a>'
             '<figcaption>'
             + ('<span class="pt-dim"><i class="mdi mdi-check"></i>Approved</span>' if c.get("approved_at") else
                '<button class="pt-btn small primary" data-act="cand-approve">Approve</button>')
@@ -673,6 +675,9 @@ class StudioView:
         rm = self.root.querySelector('[data-act="remove-portrait"]')
         if rm:
             rm.hidden = False
+        full = self.root.querySelector("[data-fullsize]")
+        if full:
+            full.href, full.hidden = full_size(portrait_url(c["id"], c["updated_at"])), False
         self._render_preview()
         toast("That's the portrait now." if r.get("seen") else
               "That's the portrait now. It may take a moment to show everywhere.", "success")
