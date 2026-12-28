@@ -61,7 +61,6 @@ class ShareDialog:
             + line("about", "About", "A sentence or two, without giving anything away", 600)
             + '<div class="pt-row2">' + pick("basis", "What it is", BASIS) + pick("rating", "Who it is for",
                                                                                [(k, v) for k, v in RATING.items()]) + '</div>'
-            + line("licence", "Licence", "Such as CC BY 4.0, or: for this household only")
             + (f'<label>Portrait style to suggest<select data-say="style"><option value="">None</option>{styles}</select></label>'
                if styles else "")
             + (line("notes", "What changed", "", 600).replace(f'value="{esc(last.get("notes") or "")}"', 'value=""') if last else "")

@@ -695,7 +695,6 @@ def share_steps(page) -> None:
     def fill():
         page.wait_for_selector("[data-say=by]", timeout=20_000)
         page.fill("[data-say=by]", "Smoke")
-        page.fill("[data-say=licence]", "CC0")
         page.select_option("[data-say=basis]", "original")
         page.select_option("[data-say=rating]", "everyone")
 

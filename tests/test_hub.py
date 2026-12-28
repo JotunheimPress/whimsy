@@ -232,7 +232,7 @@ def test_a_project_not_on_npc_maker_adds_no_style(engine, page):
 
 
 # ---- sharing (S-8) ----------------------------------------------------------------------------------------------
-SAID = {"by": "Ann", "about": " Cold. ", "basis": "original", "licence": "CC0", "rating": "teen", "style": INK, "id": "forged"}
+SAID = {"by": "Ann", "about": " Cold. ", "basis": "fan work", "rating": "teen", "style": INK, "id": "forged"}
 
 
 @pytest.fixture()
@@ -263,7 +263,7 @@ def test_what_was_read_is_what_goes_out(engine, page, admin):
     assert got["missing"] == ["Tom"] and got["left_out"] and [t["text"] for t in got["texts"] if not t["id"]] == ["No thaw."]
     r = run(page.share("world", "w1", SAID, got["read"]))
     assert r["ok"] and r["item"]["version"] == 3
-    body = {"by": "Ann", "about": "Cold.", "basis": "original", "licence": "CC0", "rating": "teen", "notes": "",
+    body = {"by": "Ann", "about": "Cold.", "basis": "fan work", "rating": "teen", "notes": "",
             "suggests": [{"kind": "style", "id": INK, "name": "Ink"}]}
     assert engine.made == [("worlds/w1", True, body), ("worlds/w1", True, body), ("worlds/w1", False, body)]
     [sent] = [q for q in admin.seen if q.method == "POST"]
@@ -282,7 +282,7 @@ def test_a_text_that_changed_has_to_be_read_again(engine, page, admin):
 
 def test_what_it_is_has_to_be_said_first(engine, page, admin):
     r = run(page.share_preview("world", "w1", {"by": "Ann", "basis": "", "rating": " "}))
-    assert r == {"ok": False, "error": "Say what it is, its licence, who it is for first."} and engine.made == []
+    assert r == {"ok": False, "error": "Say what it is, who it is for first."} and engine.made == []
 
 
 def test_npc_makers_no_is_said(engine, page, admin):
@@ -296,7 +296,7 @@ def test_the_form_starts_with_what_was_said_last(cur, narrative_engine, engine, 
     mark = {"hub": {"published": {"id": WINTER, "version": 2, "of": "b"}}}
     worlds["b"], worlds["c"] = {"id": "b", "name": "Winter", "extra": mark}, {"id": "c", "name": "Copy", "extra": mark}
     r = run(page.share_start("world", "b"))
-    assert (r["kind"], r["last"]["version"], r["last"]["licence"]) == ("era", 2, "CC0")
+    assert (r["kind"], r["last"]["version"], r["last"]["basis"]) == ("era", 2, "original")
     assert r["suggested"] == [INK] and r["styles"] == [{"id": INK, "name": "Ink"}]
     assert run(page.share_start("world", "c"))["last"] is None                  # a duplicate is an item of its own
 

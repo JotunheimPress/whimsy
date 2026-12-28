@@ -11,7 +11,7 @@ def many(n: int, one: str, more: str = "") -> str:
 
 
 def byline(i: dict) -> str:
-    return " · ".join(x for x in (f'version {i["version"]}', f'by {i["by"]}', f'{i["basis"]}, {i["licence"]}',
+    return " · ".join(x for x in (f'version {i["version"]}', f'by {i["by"]}', ", ".join(x for x in (i["basis"], i["licence"]) if x),
                                   RATING.get(i.get("rating"), ""), i["source"]) if x)
 
 
