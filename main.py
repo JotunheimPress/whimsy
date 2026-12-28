@@ -147,6 +147,7 @@ def _interview_view(iv) -> dict:
 
 
 _creator_tasks: set = set()                    # strong refs: the loop keeps only weak ones
+_step_tasks: dict[str, asyncio.Task] = {}      # a story's help from the AI, one at a time, for Stop
 
 
 def _creator_stream(cur: Ctx, iid: str, work, live: bool = False):
@@ -196,11 +197,16 @@ def _creator_stream(cur: Ctx, iid: str, work, live: bool = False):
     async def _turn():
         task = asyncio.ensure_future(run())
         _creator_tasks.add(task)
+        if live:
+            _step_tasks[f"{cur.user.id}:{iid}"] = task
         task.add_done_callback(_creator_tasks.discard)
         while not task.done():
             await asyncio.wait({task}, timeout=0.25)
             while sent:
                 yield _sse({"progress": sent.pop(0)})
+        if task.cancelled():                    # Stop
+            yield _sse({"error": STOPPED})
+            return
         try:
             iv = task.result()
         except (creator.CreatorError, HTTPException) as exc:
@@ -361,6 +367,9 @@ async def edit_interview_aspect(iid: str, key: str, req: InterviewEdit, cur: Ctx
     return _interview_view(creator.save(cur.creators, iv))
 
 
+STOPPED = "stopped"
+
+
 def _still_open(iv) -> None:
     if iv.status in ("generated", "imported"):
         raise HTTPException(400, "this one is already generated")
@@ -371,10 +380,21 @@ async def suggest_for_step(iid: str, step: str, cur: Ctx = Depends(get_ctx)):
     """Three ideas for a step (a kind with steps). Saves nothing."""
     iv = _interview(cur, iid)
     _still_open(iv)
+    task = _step_tasks[f"{cur.user.id}:{iid}"] = asyncio.ensure_future(creator.suggest(kobold, iv, step))
+    await asyncio.wait({task})
+    if task.cancelled():
+        raise HTTPException(400, STOPPED)
     try:
-        return {"ideas": await creator.suggest(kobold, iv, step)}
+        return {"ideas": task.result()}
     except creator.CreatorError as exc:
         raise HTTPException(400, str(exc))
+
+
+@app.post("/api/creators/{iid}/stop")
+async def stop_step(iid: str, cur: Ctx = Depends(get_ctx)):
+    """Stop the AI's help with a step: nothing it was writing is kept, everything typed is."""
+    task = _step_tasks.pop(f"{cur.user.id}:{iid}", None)
+    return {"ok": bool(task and task.cancel())}
 
 
 @app.put("/api/creators/{iid}/steps/{step}")

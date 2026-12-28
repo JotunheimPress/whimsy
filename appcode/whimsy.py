@@ -38,6 +38,7 @@ from ui.people import PersonasView, PresetsView, RelationshipsView
 from ui.play import PlayView
 from ui.portraits import PortraitStyleView
 from ui.model_note import detail as model_detail, status_down, status_label
+from ui.setup import SetupView
 from ui.settings import HelpView, SettingsView
 from ui.studio import StudioView
 from ui.worlds import WorldsView
@@ -53,6 +54,7 @@ SCREENS = {
     "campaigns": CampaignsView, "campaign": CampaignView, "worlds": WorldsView, "packs": PacksView,
     "character": DiscoverView,      # Discover with a profile open: #/character/<id>
     "help": HelpView,
+    "new-story": SetupView,         # a first story, step by step: #/new-story, then #/new-story/<id>/<step>
     "create-ai": CreatorView,       # Create with AI (#62): the list, or #/create-ai/<id>
     "portrait-style": PortraitStyleView,   # #/portrait-style or #/portrait-style/<id> (PORTRAIT_PARITY_PLAN.md S-4)
 }
@@ -93,6 +95,7 @@ class Whimsy(MainWindow):
     # --- construction ------------------------------------------------------------
     def load_ui(self):
         self.shell: dict = {}
+        self.ai_up: bool | None = None      # whether the AI that helps writing answers; None until it was asked
         self.screen = None
         self.route = ("", "")
         self.query = ""
@@ -268,6 +271,9 @@ class Whimsy(MainWindow):
         if not isinstance(r, dict) or not r.get("ok"):
             return
         k = r.get("kobold") or {}
+        self.ai_up = bool(k.get("online"))
+        if self.screen is not None and hasattr(self.screen, "on_status"):
+            self.screen.on_status()
         ne = r.get("narrative_engine") or {}
         store, model = (ne.get("store") or {}).get("up"), ne.get("model") or {}
         signin = bool(r.get("jp_auth"))

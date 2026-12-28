@@ -65,7 +65,7 @@ def test_the_menu_has_four_parts_and_every_address_belongs_to_one():
     text = (ROOT / "appcode/whimsy.py").read_text(encoding="utf-8")
     screens = re.findall(r'"([\w-]+)": \w+View\b', text[text.index("SCREENS = {"):text.index("THEMES = [")])
     assert {"play", "discover", "create", "chats", "personas", "presets", "settings", "chat", "campaigns", "campaign",
-            "worlds", "packs", "character", "help", "create-ai", "portrait-style"} <= set(screens)
+            "worlds", "packs", "character", "help", "create-ai", "portrait-style", "new-story"} <= set(screens)
     assert [s for s in screens if not menu.part(s)] == ["create-ai"]
     linked = [menu.href(r)[2:] for r, _, _ in menu.MENU + menu.FOOT] + [r for t in menu.TABS.values() for r, _ in t]
     assert set(linked) <= set(screens)

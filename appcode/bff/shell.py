@@ -78,6 +78,15 @@ async def _recent_campaigns(cur, by_card: dict, by_persona: dict, limit: int = 6
     return out, records
 
 
+def _drafts(cur) -> list:
+    """The stories being set up (services/creator_story.py), the latest first."""
+    from services import creator, creator_story
+
+    return [{"id": iv.id, "name": creator_story.value(iv, "world_name") or "", "era": creator_story.value(iv, "era_name") or "",
+             "updated_at": iv.updated_at}
+            for iv in creator.list_all(cur.creators) if iv.kind == "story" and iv.status != "imported"]
+
+
 async def _library(cur) -> dict:
     """The player's cards, personas, worlds and presets from narrative_engine, with `error` "" — or all
     empty and `error` saying why they can't be read: the rest of the shell still loads, and the status says
@@ -154,6 +163,7 @@ class Shell:
             "campaigns": campaigns,
             "campaign_count": len(records or []),
             "campaigns_error": "Your stories can't be read just now." if records is None else "",
+            "drafts": _drafts(cur),
             "played": sorted({c["scenario_id"] for c in records or [] if c.get("scenario_id")}),
             "ok": True,
             "me": {"username": cur.user.username, "role": cur.user.role},

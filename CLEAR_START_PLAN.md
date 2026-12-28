@@ -172,7 +172,7 @@ None.
 - Ticket: #26
 - Done 2026-12-28: tests/test_creator_story.py → 41 passed (all six kinds of thing arrive once; each of the five calls refused, or done with its answer lost, then the draft changed and tried again: one of each, with the changes); tests/test_on_npc_maker.py with it added → 2 passed; whole suite → 606 passed, 1 skipped and the known routes test. The pack also went through narrative_engine's own importer on a throwaway store, three times over: one of each, no warnings, the era still in its World.
 
-### [ ] S-8: The guided setup, explained as you go
+### [x] S-8: The guided setup, explained as you go
 - Files: `appcode/ui/setup.py` (new, `#/new-story` and `#/new-story/<id>`), `appcode/ui/setup_text.py` (new: the words below, no
   browser imports), `appcode/whimsy.py`, `appcode/ui/play.py`, `appcode/static/whimsy.css`, `tests/test_setup.py` (new).
 - Values: one step a screen, with the five steps along the top, "Your story so far" beside it (below it on a phone), Back,
@@ -194,6 +194,7 @@ None.
   reload halfway, and playing as one of the cast.
 - Needs: S-2, S-7
 - Ticket: #27
+- Done 2026-12-28: tests/test_setup.py → 15 passed; whole suite → 620 passed, 1 skipped and the known routes test. Chromium with a stand-in model: at 1280 px all five steps typed with a reload halfway, and all five by the AI alone; at 390 px a bad answer, Stop, typing while the AI writes, a document, and playing Corwin; with the model off the help buttons are disabled and say why. Each ended in one started story after a double click, with no page errors.
 
 ### [ ] S-9: Tried with the real model, the guide rewritten, and live
 - Files: `whimsy_web/assets/help.html`, `README.md`, `CLAUDE.md`, `tests/smoke_web.py`.
@@ -234,9 +235,13 @@ None.
   cast. Until chosen it is someone new. What was written for one choice is put aside, not lost, when another is picked. (Claude)
 - **D-19: What is typed while the AI works is kept.** The AI's answer goes onto the draft as it is by then, and only into fields still
   empty. The other kinds still save the draft they started from, as before. (Claude)
-- **D-20: Unfinished stories aren't listed under Create with AI,** whose page can't show them; `Creator.overview` gives them as
-  `stories`, for S-8 to show on Play. (Claude)
+- **D-20: Unfinished stories aren't listed under Create with AI,** whose page can't show them. Play lists them, as "Being set
+  up". (Claude)
 - **D-21: The draft can be changed until the story starts, also after "Start playing" failed.** A retry updates what the last one
   made instead of making it again. Otherwise someone whose choice can't work (one of the cast, on an older engine) would be
   stuck. A persona already made for someone they no longer play is left on Personas, not deleted. (Claude)
 - **D-22: "Start playing" fills nothing in.** With something missing it says what. The other kinds let the AI fill it. (Claude)
+- **D-23: What is typed is saved as it is typed,** and the draft is made with the first thing that needs saving, so opening the page and
+  leaving again makes nothing. (Claude)
+- **D-24: Play's "New story" opens the guided setup for everyone.** Another story in a world they have is a link on its first step, to
+  the wizard. "Build a world" on Worlds still starts the longer interview, which asks about places, groups and secrets too. (Claude)

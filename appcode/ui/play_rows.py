@@ -47,6 +47,13 @@ def latest(shell: dict) -> dict | None:
             "again": start if c.get("scenario_id") else ""}
 
 
+def drafts(shell: dict) -> list:
+    """The stories being set up, each going on where it was left."""
+    return [{"name": d.get("name") or "New story", "href": f"#/new-story/{d['id']}", "when": d.get("updated_at", ""),
+             "line": f"{d['era']}. Not finished yet." if d.get("era") else "Not finished yet."}
+            for d in shell.get("drafts") or []]
+
+
 def others(shell: dict) -> list:
     """The rows under it, `[{name, line, href, go, when}]`: the other stories being played, then the campaigns
     nobody has started."""

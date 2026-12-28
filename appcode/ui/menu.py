@@ -15,7 +15,7 @@ TABS = {
 }
 NPC_MAKER = {"portrait-style"}            # shown only on a project on npc_maker (PORTRAIT_PARITY_PLAN.md D-2)
 # Addresses that are no tab, and the part they light up.
-PART_OF = {"character": "people", "create": "people", "campaign": "play", "chat": "chats", "presets": "worlds"}
+PART_OF = {"character": "people", "create": "people", "campaign": "play", "new-story": "play", "chat": "chats", "presets": "worlds"}
 
 
 def part(route: str) -> str:

@@ -107,8 +107,8 @@ class Creator:
 
     # --- the list -------------------------------------------------------------------
     async def overview(self) -> dict:
-        """What can be made, and the interviews so far (npc_maker's too, once the project has moved). `stories`:
-        the ones being set up step by step, which have their own page."""
+        """What can be made, and the interviews so far (npc_maker's too, once the project has moved). A story being
+        set up step by step isn't one of them: it has its own page, and Play lists it (`Shell.shell`)."""
         import main
         from services import npc_creator
 
@@ -122,8 +122,7 @@ class Creator:
             if got.get("ok"):                       # npc_maker down: Whimsy's own still list
                 mine = sorted(mine + npc_creator.mark_all(got["data"]),
                               key=lambda i: str(i.get("updated_at") or ""), reverse=True)
-        return {"ok": True, "kinds": kinds["data"], "interviews": [i for i in mine if not i.get("steps")],
-                "stories": [i for i in mine if i.get("steps") and i.get("status") != "imported"]}
+        return {"ok": True, "kinds": kinds["data"], "interviews": [i for i in mine if not i.get("steps")]}
 
     async def start(self, kind: str, title: str = "", world_id: str = "") -> dict:
         import main
@@ -236,6 +235,12 @@ class Creator:
 
         async for ev in self._relay(lambda cur: main.fill_step(iid or "", step or "", cur=cur)):
             yield ev
+
+    async def stop(self, iid: str) -> dict:
+        """Stop the AI's help with a step."""
+        import main
+
+        return await self._call(main.stop_step, iid or "")
 
     async def edit(self, iid: str, key: str, value: str | list | None = None) -> dict:
         import main
