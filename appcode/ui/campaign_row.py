@@ -2,6 +2,8 @@
 tests can run them (tests/test_campaigns_ne.py; CAMPAIGN_SCENARIO_PLAN.md S-3)."""
 from __future__ import annotations
 
+from ui.play_as import CAST
+
 
 def subtitle(c: dict) -> str:
     """`<world> · <scenario> · <character> — <place> · <date>`, each part left out when empty."""
@@ -64,5 +66,11 @@ def start_choice(arg: str, data: dict) -> tuple | None:
     sid, pid = (parts + ["", ""])[1:3]
     scen = next((s for s in data.get("scenarios") or [] if s.get("id") == sid), None)
     known = any(p.get("id") == pid for p in data.get("personas") or [])
+    if pid.startswith(CAST):                              # one of the cast: their persona when there is one, in their era
+        cid = pid[len(CAST):]
+        mine = next((p["id"] for p in data.get("personas") or [] if p.get("template_id") == cid), "")
+        eras = [w["id"] for w in data["worlds"] if any(c["id"] == cid for c in w.get("people") or [])]
+        era = scen["world_id"] if scen else next(iter(eras), "")
+        return (era, scen["id"] if scen else "", mine or (pid if era in eras else ""))
     return ((scen or {}).get("world_id", ""), scen["id"] if scen else "", pid if known else "")
 

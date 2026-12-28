@@ -9,7 +9,9 @@ from __future__ import annotations
 import js
 
 from bff.campaigns import Campaigns
+from bff.people import People
 from ui.common import Listeners, Modal, ago, attr, closest, esc, failed, spawn, toast
+from ui.play_as import CAST, choices, only_one
 
 
 class CampaignsView:
@@ -203,15 +205,16 @@ class Wizard:
                          f'({w["cast"]} characters, {w["lore"]} notes)</option>' for w in d["worlds"])
         default = next((p["id"] for p in d["personas"] if p.get("default")),
                        d["personas"][0]["id"] if d["personas"] else NEW)
-        personas = "".join(f'<option value="{esc(p["id"])}"{" selected" if p["id"] == default else ""}>'
-                           f'{esc(p["name"])}</option>' for p in d["personas"])
-        personas += f'<option value="{NEW}"{" selected" if default == NEW else ""}>New persona…</option>'
+        self.backgrounds: dict = {}                        # card -> what adopting() said
         self.modal = Modal(
             '<div class="pt-form pt-pad"><h2>Play a campaign</h2>'
             f'<label>Era<select id="cw-world">{worlds}</select></label>'
             '<label>Campaign<select id="cw-scen"></select></label>'
             '<p class="pt-dim" id="cw-scen-desc"></p>'
-            f'<label>You play<select id="cw-persona">{personas}</select></label>'
+            '<label>You play<select id="cw-persona"></select></label>'
+            '<div id="cw-as" class="pt-form" hidden><p class="pt-dim" id="cw-as-note"></p>'
+            '<div id="cw-as-more"><label>What they know<textarea id="cw-as-bg" rows="6" maxlength="4000"></textarea></label>'
+            '<p class="pt-dim">Keep only what they know when this era starts. The card stays as it is.</p></div></div>'
             '<div id="cw-new" class="pt-form" hidden>'
             '<p class="pt-dim" id="cw-new-note">Who you are in this story. You can add more on Personas later.</p>'
             '<label>Name<input type="text" id="cw-new-name" maxlength="120" placeholder="Your character\'s name"></label>'
@@ -234,6 +237,7 @@ class Wizard:
         self.modal.listeners.on(p.querySelector("#cw-persona"), "change", lambda _e: self._persona())
         if world_id:                                       # a world just imported (ui/adventure.py)
             p.querySelector("#cw-world").value = world_id
+        self.default = default
         self._scenarios()
         if scenario_id:
             p.querySelector("#cw-scen").value = scenario_id
@@ -241,6 +245,18 @@ class Wizard:
         if persona_id:                                     # the Scenario tab's "Start another campaign" (S-4)
             p.querySelector("#cw-persona").value = persona_id
         self._persona()
+
+    def _people(self) -> None:
+        """Who can be played in this era: your personas, someone from its cast, or someone new."""
+        sel = self.modal.panel.querySelector("#cw-persona")
+        was = str(sel.value or "") or self.default
+        mine, cast = choices(self.view.data, str(self.modal.panel.querySelector("#cw-world").value))
+        row = lambda items: "".join(f'<option value="{esc(v)}">{esc(n)}</option>' for v, n in items)      # noqa: E731
+        sel.innerHTML = ((f'<optgroup label="Your personas">{row(mine)}</optgroup>' if mine else "")
+                         + (f'<optgroup label="Someone from the cast">{row(cast)}</optgroup>' if cast else "")
+                         + f'<option value="{NEW}">Someone new…</option>')
+        there = [v for v, _ in [*mine, *cast, (NEW, "")]]
+        sel.value = was if was in there else self.default if self.default in there else NEW
 
     def _scenarios(self) -> None:
         p = self.modal.panel
@@ -250,6 +266,7 @@ class Wizard:
             f'<option value="{esc(s["id"])}">{esc(s["name"])}</option>' for s in items)
         if items:
             p.querySelector("#cw-scen").value = items[0]["id"]
+        self._people()
         self._describe()
 
     def _describe(self) -> None:
@@ -264,11 +281,37 @@ class Wizard:
 
     def _persona(self) -> None:
         p = self.modal.panel
-        new = str(p.querySelector("#cw-persona").value) == NEW
+        who = str(p.querySelector("#cw-persona").value)
+        new = who == NEW
         p.querySelector("#cw-new").hidden = not new
+        self._as(who)
         if new and not self.view.data["personas"]:
             p.querySelector("#cw-new-note").textContent = ("You have no persona yet: who you are in this story. "
                                                           "You can add more on Personas later.")
+
+    def _as(self, who: str) -> None:
+        """Someone from the cast: that there will be one of them, and what they know, to edit before the start."""
+        p = self.modal.panel
+        mine = next((x for x in self.view.data["personas"] if x["id"] == who and x.get("template_id")), None)
+        p.querySelector("#cw-as").hidden = not (mine or who.startswith(CAST))
+        p.querySelector("#cw-as-more").hidden = not who.startswith(CAST)
+        if mine:
+            p.querySelector("#cw-as-note").textContent = only_one(mine["name"], mine.get("pronouns") or "")
+        elif who.startswith(CAST):
+            p.querySelector("#cw-as-note").textContent = "…"
+            p.querySelector("#cw-as-bg").value = ""
+            spawn(self._show(who), "show who you play")
+
+    async def _show(self, who: str) -> None:
+        if who not in self.backgrounds:
+            r = await People().adopting(who[len(CAST):])
+            if failed(r, "read their card"):
+                return
+            self.backgrounds[who] = r
+        p, r = self.modal.panel, self.backgrounds[who]
+        if self.modal.open and str(p.querySelector("#cw-persona").value) == who:       # not one picked meanwhile
+            p.querySelector("#cw-as-note").textContent = only_one(r["name"], r["pronouns"])
+            p.querySelector("#cw-as-bg").value = r["background"]
 
     def _on_click(self, ev) -> None:
         if closest(ev, "[data-start]") and not getattr(self, "busy", False):
@@ -287,12 +330,9 @@ class Wizard:
     def _keep(self, made: dict) -> None:
         """A persona made by a start that then failed: listed and chosen, so the next Start doesn't make another."""
         p = self.modal.panel
-        self.view.data["personas"].append({"id": made["id"], "name": made["name"], "default": False})
-        sel = p.querySelector("#cw-persona")
-        opt = js.document.createElement("option")
-        opt.value, opt.textContent = made["id"], made["name"]
-        sel.insertBefore(opt, sel.querySelector(f'option[value="{NEW}"]'))
-        sel.value = made["id"]
+        self.view.data["personas"].append({"default": False, **made})
+        self._people()
+        p.querySelector("#cw-persona").value = made["id"]
         self._persona()
 
     async def _start_once(self) -> None:
@@ -303,6 +343,16 @@ class Wizard:
             persona, new = "", {"name": str(p.querySelector("#cw-new-name").value).strip(),
                                 "pronouns": str(p.querySelector("#cw-new-pronouns").value).strip(),
                                 "description": str(p.querySelector("#cw-new-desc").value).strip()}
+        elif persona.startswith(CAST):
+            card = persona[len(CAST):]
+            # Not read yet (a slow answer): the card's own words are used, not the empty box.
+            words = str(p.querySelector("#cw-as-bg").value).strip() if persona in self.backgrounds else None
+            r = await People().adopt(card, words)
+            if failed(r, "play them"):
+                return
+            self._keep({"id": r["id"], "name": r["name"], "template_id": card,
+                        "pronouns": (self.backgrounds.get(persona) or {}).get("pronouns", "")})
+            persona = r["id"]
         told = p.querySelector("#cw-story")                    # only there when narrative_engine has a storyteller
         r = await Campaigns().create(str(p.querySelector("#cw-world").value), persona,
                                      str(p.querySelector("#cw-scen").value), str(p.querySelector("#cw-name").value).strip(),

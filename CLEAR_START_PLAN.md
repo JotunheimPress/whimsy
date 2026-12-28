@@ -124,7 +124,7 @@ None.
 - Ticket: #23
 - Done 2026-12-28: tests/test_eras.py → 17 passed (a world alone, an era with no cast or campaign, a World with no era, a second era for a world that was only an era, and that one failing); whole suite → 558 passed, 1 skipped and the known routes test; Chromium at 1280 and 390 px: no overflow, no page errors, a second era added to Lantern Harbor by hand. People's tabs came with S-2.
 
-### [ ] S-5: You can play as one of the cast
+### [x] S-5: You can play as one of the cast
 - Files: `services/adopt.py` (new), `services/catalog.py` (`PLAYER_FIELDS`), `models/schema.py` (`Persona.template_id`),
   `appcode/bff/people.py`, `appcode/ui/campaigns.py` (the wizard), `appcode/ui/profile.py`, `tests/test_adopt.py` (new).
 - Interfaces: narrative_engine's `PlayerCharacter.template_id` (its S-1). `adopt.persona_from_card(card) -> Persona`: name, pronouns,
@@ -139,6 +139,7 @@ None.
   gets the message and keeps no persona.
 - Needs: narrative_engine PLAY_AS_CAST_PLAN.md S-1
 - Ticket: #24
+- Done 2026-12-28: tests/test_adopt.py → 7 passed (the stand-in engine gets template_id, adopting twice makes one persona, the card is unchanged, an older engine gets the message and keeps none); whole suite → 565 passed, 1 skipped and the known routes test; in Chromium: Corwin's profile → Play as Corwin → the wizard with what he knows → a story as Corwin, one persona after a double click. Not run against the real narrative_engine (PR #61; S-9).
 
 ### [ ] S-6: A story can be drafted, with AI help on each step
 - Files: `services/creator_story.py` (new: the kind `story`), `services/creator.py`, `main.py`, `appcode/bff/creator.py`,

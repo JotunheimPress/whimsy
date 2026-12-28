@@ -33,7 +33,7 @@ PRESET_ONLY = ("character_id", "power_dynamic", "social_acceptance", "affection"
                "tension", "emotional_intimacy", "physical_willingness", "scenario_note", "style")
 PLAYER_FIELDS = ("name", "title", "pronouns", "description", "background", "appearance", "writing_style", "age",
                  "origin", "family", "personality", "abilities", "limitations", "secrets", "control", "guard",
-                 "image", "extra")
+                 "image", "extra", "template_id")
 WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", "cast", "relationship_mode",
                 "kind", "builds_on", "starts", "ends", "timeline", "extra", "created_at", "updated_at")
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",

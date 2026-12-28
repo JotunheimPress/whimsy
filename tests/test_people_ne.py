@@ -171,7 +171,8 @@ def test_the_profile_and_the_wizard_list_narrative_engine_personas_and_presets(n
     assert prof["persona"]["name"] == "Wren" and [p["name"] for p in prof["presets"]] == ["Docks"]
     o = run(Campaigns(_user=cur.claims).overview())
     assert [w["name"] for w in o["worlds"]] == ["Harbor"] and [s["name"] for s in o["scenarios"]] == ["Docks"]
-    assert o["personas"] == [{"id": prof["persona"]["id"], "name": "Wren", "default": True}]
+    assert o["personas"] == [{"id": prof["persona"]["id"], "name": "Wren", "default": True, "template_id": "",
+                              "pronouns": ""}]
 
 
 def test_narrative_engine_down_is_said(narrative_engine, cur):  # noqa: F811

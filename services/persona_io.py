@@ -8,8 +8,8 @@ Formats read:
   - SillyTavern's persona backup: {"personas": {avatar: name}, "persona_descriptions":
     {avatar: {"description": ...}}}, one persona per entry
   - any plain object with a `name`
-Keys Whimsy doesn't use go to `Persona.extra` and come back out on export. Ids and the
-"active" mark never travel: an import is always a new persona.
+Keys Whimsy doesn't use go to `Persona.extra` and come back out on export. Ids, the
+card a persona was made from and the "active" mark never travel: an import is always a new persona.
 """
 from __future__ import annotations
 
@@ -89,13 +89,13 @@ def clean(data: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def export(persona: Persona, secrets: bool = True) -> Dict[str, Any]:
-    data = persona.model_dump(exclude={"id", "is_default"})
+    data = persona.model_dump(exclude={"id", "is_default", "template_id"})
     if not secrets:
         data["secrets"] = []
     return {"spec": SPEC, "spec_version": SPEC_VERSION, "data": data}
 
 
-_KNOWN = set(Persona.model_fields) - {"id", "is_default", "extra"}
+_KNOWN = set(Persona.model_fields) - {"id", "is_default", "extra", "template_id"}
 
 
 def _from_brief(d: Dict[str, Any]) -> Dict[str, Any]:
@@ -169,7 +169,7 @@ def _from_brief(d: Dict[str, Any]) -> Dict[str, Any]:
             out.setdefault("extra", {})["control"] = rest
     if isinstance(d.get("extra"), dict):
         out["extra"] = {**d["extra"], **out.get("extra", {})}
-    used |= {"id", "is_default", "extra", "schema_version", "age", "birth_year"}
+    used |= {"id", "is_default", "extra", "template_id", "schema_version", "age", "birth_year"}
     for k, v in d.items():
         if k not in used and k not in _KNOWN:
             out.setdefault("extra", {})[k] = v

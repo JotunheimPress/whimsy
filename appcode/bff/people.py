@@ -96,6 +96,45 @@ class People:
             return {"ok": False, "error": "that persona no longer exists"}
         return {"ok": True, "id": saved.id}
 
+    async def adopting(self, card_id: str) -> dict:
+        """What the wizard shows before one of the cast is played: `{name, pronouns, background}`, as the persona would
+        have them. Makes nothing."""
+        from services import adopt, cards
+        from whimsy_web.present import ne_failure
+
+        cur = await self._cur()
+        if cur is None:
+            return {"ok": False, "error": "not signed in", "signed_out": True}
+        try:
+            card = await cards.get(cur, card_id or "")
+        except Exception as exc:  # noqa: BLE001
+            if (failed := ne_failure(exc)) is None:
+                raise
+            return failed
+        if card is None:
+            return {"ok": False, "error": "that cast member no longer exists"}
+        p = adopt.persona_from_card(card)
+        return {"ok": True, "name": p.name, "pronouns": p.pronouns, "background": p.background}
+
+    async def adopt(self, card_id: str, background: str | None = None) -> dict:
+        """The persona for playing this cast member (services/adopt.py): the one there is, or a new one, with the
+        background as the player left it."""
+        from services import adopt
+        from whimsy_web.present import ne_failure
+
+        cur = await self._cur()
+        if cur is None:
+            return {"ok": False, "error": "not signed in", "signed_out": True}
+        try:
+            p = await adopt.adopt(cur, card_id, background)
+        except adopt.CantPlay as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001
+            if (failed := ne_failure(exc)) is None:
+                raise
+            return failed
+        return {"ok": True, "id": p.id, "name": p.name}
+
     async def import_personas(self, text: str) -> dict:
         """Personas from an imported JSON file (services.persona_io lists the formats), each
         saved as a new persona. None of them becomes the active one."""

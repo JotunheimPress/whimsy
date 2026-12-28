@@ -19,6 +19,7 @@ from wapyt import ContextMenu, ContextMenuConfig, MenuItem, message
 from bff.library import Library
 from ui.common import (Modal, ago, character_deleted, attr, avatar_html, closest, esc, failed, full_size, picture_name,
                        portrait_url, spawn, toast)
+from ui.play_as import start_as
 
 AXES = [("affection", "Affection"), ("trust", "Trust"), ("attraction", "Attraction"), ("tension", "Tension")]
 
@@ -101,6 +102,9 @@ class ProfileModal:
                            '<i class="mdi mdi-play"></i>Continue</button>')
         actions.append(f'<button class="pt-btn{"" if can_continue else " primary"}" data-act="start">'
                        '<i class="mdi mdi-message-plus-outline"></i>Start chat</button>')
+        if start_as(self.app.shell or {}, self.card_id):
+            actions.append('<button class="pt-btn" data-act="play-as"><i class="mdi mdi-sword-cross"></i>'
+                           f'Play as {esc(c["name"])}</button>')
         if d.get("presets"):
             actions.append('<button class="pt-btn" data-act="scenario"><i class="mdi mdi-tune-variant"></i>One-off scene…</button>')
         actions += [
@@ -171,7 +175,7 @@ class ProfileModal:
                 else '<p class="pt-dim">Not in any era yet.</p>')
         edit = ('<button class="pt-btn small" data-act="membership"><i class="mdi mdi-pencil-outline"></i>'
                 'Change…</button>' if shell.get("worlds") else
-                '<p class="pt-dim">Make a world under Campaigns → Worlds to place them in it.</p>')
+                '<p class="pt-dim">Make a world on Worlds to place them in it.</p>')
         return (f'<section class="pt-prof-sec" id="pf-member"><h3>Eras and campaigns</h3>{body}{edit}'
                 '</section>')
 
@@ -211,6 +215,8 @@ class ProfileModal:
             self.app.go(f"chat/{self.data['chats']['resume_id']}")
         elif which == "start":
             spawn(self._start(), "start chat")
+        elif which == "play-as":
+            self.app.go(start_as(self.app.shell or {}, self.card_id))
         elif which == "scenario":
             ScenarioDialog(self.app, self.data, self.greeting)
         elif which == "export":

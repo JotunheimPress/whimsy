@@ -310,6 +310,9 @@ class Persona(BaseModel):
     # Fields an imported file had that Whimsy doesn't use, kept for the next export.
     extra: Dict[str, Any] = {}
     image: Optional[str] = None
+    # The card they were made from, "" for none: narrative_engine keeps it out of a story they are played in
+    # (services/adopt.py).
+    template_id: str = ""
     is_default: bool = False
 
 

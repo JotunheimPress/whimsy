@@ -66,7 +66,7 @@ def test_the_page_never_sends_a_player_away_to_make_a_persona():
     camps, adv = (UI / "campaigns.py").read_text(), (UI / "adventure.py").read_text()
     for src in (camps, adv):
         assert "Make a persona first" not in src and 'go("personas")' not in src
-    assert 'New persona…' in camps and 'id="cw-new-name"' in camps
+    assert 'Someone new…' in camps and 'id="cw-new-name"' in camps
     assert "any(o[\"id\"] == s[\"persona_id\"]" in camps          # a deleted persona doesn't empty "You play"
     assert "await play_pack(view, rep[\"world_id\"], rep.get(\"scenario_id\") or \"\", rep.get(\"player_id\") or \"\"" in adv
     play = adv[adv.index("async def play_pack"):adv.index("async def import_seed_pack")]

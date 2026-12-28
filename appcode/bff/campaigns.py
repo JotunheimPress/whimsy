@@ -61,7 +61,7 @@ class Campaigns:
         """Campaigns, plus what the new-campaign wizard picks from."""
         import asyncio
 
-        from services import campaign_view, catalog
+        from services import campaign_view, cards, catalog
 
         cur = await self._cur()
         if cur is None:
@@ -69,7 +69,7 @@ class Campaigns:
         try:
             worlds = {w.id: w for w in await catalog.worlds(cur)}
             scenarios = [p for p in await catalog.presets(cur) if p.world_id in worlds]
-            personas = await catalog.personas(cur)
+            personas, people = await catalog.personas(cur), await cards.names(cur)
             records = await campaign_view.all_campaigns(cur)
             client = campaign_view.ne(cur)
             views = await asyncio.gather(*(client.get_campaign(c["id"]) for c in records), return_exceptions=True)
@@ -93,12 +93,15 @@ class Campaigns:
                           "revision": c.get("state_revision", 0), "turns": campaign_view.turns(v.get("events")),
                           "branched": bool(c.get("branched_from"))})
         return {"ok": True, "campaigns": camps, "storyteller": await campaign_view.has_storyteller(cur),
-                "worlds": [{"id": w.id, "name": w.name, "cast": len(w.cast), "lore": len(w.lore)}
+                "worlds": [{"id": w.id, "name": w.name, "cast": len(w.cast), "lore": len(w.lore),
+                            "people": [c for c in people if c["id"] in w.cast]}
                            for w in sorted(catalog.played(list(worlds.values())), key=lambda w: w.name.lower())],
                 "scenarios": [{"id": s.id, "name": s.name, "world_id": s.world_id, "world": worlds[s.world_id].name,
                                "description": s.description, "persona_id": s.persona_id}
                               for s in sorted(scenarios, key=lambda s: s.name.lower())],
-                "personas": [{"id": p.id, "name": p.name, "default": p.is_default} for p in personas]}
+                "personas": [{"id": p.id, "name": p.name, "default": p.is_default, "template_id": p.template_id,
+                              "pronouns": p.pronouns}
+                             for p in personas]}
 
     async def create(self, world_id: str, persona_id: str, scenario_id: str = "", name: str = "",
                      new_persona: dict | None = None, story: bool = False, story_want: str = "") -> dict:
