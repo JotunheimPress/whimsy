@@ -15,7 +15,7 @@ PRESET_FIELDS = ("name", "description", "character_id", "persona_id", "scenario_
                  "lore", "style", "scene_beats", "people",
                  "power_dynamic", "social_acceptance", "affection", "trust", "attraction",
                  "tension", "emotional_intimacy", "physical_willingness",
-                 "world_id", "start_date", "start_location", "cast", "members")
+                 "world_id", "start_date", "start_location", "cast", "members", "story")
 
 
 @backend_for_frontend
@@ -172,7 +172,7 @@ class People:
 
     # --- presets -----------------------------------------------------------------
     async def presets(self) -> dict:
-        from services import cards, catalog
+        from services import campaign_view, cards, catalog
         from whimsy_web.present import ne_failure
 
         cur = await self._cur()
@@ -189,7 +189,7 @@ class People:
         return {"ok": True,
                 "worlds": [{"id": w.id, "name": w.name} for w in worlds],
                 "presets": [p.model_dump() for p in found],
-                "characters": characters,
+                "characters": characters, "storyteller": await campaign_view.has_storyteller(cur),
                 "personas": [{"id": p.id, "name": p.name} for p in personas]}
 
     async def save_preset(self, preset_id: str, fields: dict) -> dict:

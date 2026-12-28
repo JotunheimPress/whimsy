@@ -49,6 +49,7 @@ class Campaigns:
         self.write_script = [("text", {"delta": "I wa"}), ("retry", {"echo": True}), ("text", {"delta": "I wait."}),
                              ("done", {"text": "I wait."})]
         self.facts: list = []               # the cast export's facts (the player's view)
+        self.planned: list = []             # the circles, sent only with secrets
         self.old_engine = False             # True: …/scenario answers as a narrative_engine without it
 
     # ---- the store ----
@@ -66,7 +67,9 @@ class Campaigns:
             cast[f"m-{tid}"] = member(f"m-{tid}", t.get("name", tid), template_id=tid)
         camp = {"schema_version": 1, "id": cid, "project_id": project, "name": name or worlds[world_id]["name"],
                 "world_id": world_id, "scenario_id": scenario_id, "player_id": player_id, "status": "active",
-                "state_revision": 1, "branched_from": {}, "options": {"reply_length": "", "guard": True},
+                "state_revision": 1, "branched_from": {}, "options": {"reply_length": "", "guard": True,
+                                                                    **({} if self.old_engine else
+                                                                       {"story": "off", "story_want": ""})},
                 "created_at": now, "updated_at": now}
         state = {"schema_version": 2, "campaign_id": cid, "state_revision": 1, "date": "", "scene": 1,
                  "location": (scenario or {}).get("start_location", ""), "cast": cast, "edges": [], "knowledge": [],
@@ -116,6 +119,8 @@ class Campaigns:
                                                            body.get("scenario_id", ""), body.get("name", "")))
             items = sorted((c["campaign"] for c in store.values()), key=lambda c: c["id"])
             return httpx.Response(200, json={"items": items, "next_cursor": None})
+        if sub == "story" and self.old_engine:    # before the route: FastAPI's own 404, whatever the campaign
+            return httpx.Response(404, json={"detail": "Not Found"})
         if cid not in store:
             return problem(404, "not-found", "campaign not found")
         c = store[cid]
@@ -172,7 +177,8 @@ class Campaigns:
             return httpx.Response(200, json={"location": standing.get("place", ""), "date": standing.get("time", ""),
                                              "scene": c["state"]["scene"], "revision": self.bump(c)})
         if sub == "options":
-            c["campaign"]["options"].update({k: v for k, v in body.items() if v is not None})
+            c["campaign"]["options"].update({k: v for k, v in body.items() if v is not None
+                                             and k in c["campaign"]["options"]})   # one it doesn't know is ignored
             return httpx.Response(200, json=c["campaign"]["options"])
         if sub == "checkpoints":
             if req.method == "POST":
@@ -191,6 +197,11 @@ class Campaigns:
             if self.old_engine:                   # a narrative_engine from before the route: FastAPI's own 404
                 return httpx.Response(404, json={"detail": "Not Found"})
             return httpx.Response(200, json=self.scenario_view(project, c, req.url.params.get("secrets") == "true"))
+        if sub == "story":
+            told = c.get("story") or {"told": [], "complete": []}
+            if req.url.params.get("secrets") == "true":
+                told = {**told, "circles": self.planned}
+            return httpx.Response(200, json={"mode": c["campaign"]["options"]["story"], **told})
         if sub == "export":
             secrets = req.url.params.get("secrets") == "true"
             return httpx.Response(200, json={"format": "whimsy_cast", "version": 1,

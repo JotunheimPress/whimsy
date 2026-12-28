@@ -22,6 +22,8 @@ Side panel tabs:
 * **Scenario**: the scenario the campaign started from (narrative_engine's kept copy, or the scenario as it
   is now for a campaign from before), whether it changed since, its AI-only setup on request, and Start
   another campaign from it with the same character (``ui.scenario_tab``, CAMPAIGN_SCENARIO_PLAN.md).
+* **Story**: what the storyteller has told so far, and the switch for it (``ui.story_tab``,
+  STORY_CIRCLE_PLAN.md). What it plans is never sent here, nor to Debug.
 * **Saves**: pin this point, go back to an earlier one, or branch a new campaign from it.
 * **Debug**: the next turn's prompt by layer, the lore it retrieves with who knows it, and
   the last turn's raw reply with the changes accepted and rejected. Narrator-only text is
@@ -85,6 +87,7 @@ from ui.common import (Listeners, Modal, attr, avatar_html, by_id, closest, down
 
 TABS = [("cast", "Cast", "mdi-account-group-outline"), ("scene", "Scene", "mdi-map-marker-outline"),
         ("scenario", "Scenario", "mdi-book-open-page-variant-outline"),
+        ("story", "Story", "mdi-map-marker-path"),
         ("saves", "Saves", "mdi-content-save-outline"), ("debug", "Debug", "mdi-bug-outline")]
 TIERS = [("core", "Core"), ("side", "Side characters"), ("associate", "Associates"), ("ephemeral", "Met in passing")]
 PRESENCE = {"present": "here", "nearby": "nearby", "absent": "away"}
@@ -110,6 +113,8 @@ class CampaignView:
         self.scen_secrets = False
         self.scen_req = 0                     # the latest request: an older answer is dropped
         self.scen_loading = False
+        self.told: dict = {}                  # the Story tab's answer (STORY_CIRCLE_PLAN.md S-2)
+        self.told_req = 0
         self.listeners = Listeners()
         self.menu = ContextMenu(ContextMenuConfig(items=[MenuItem(id="x", label="…")]))
         self.menu.on_select(self._on_menu)
@@ -160,7 +165,7 @@ class CampaignView:
     # --- layout ----------------------------------------------------------------------
     def render(self) -> None:
         tabs = "".join(f'<button class="pt-ctab" data-tab="{t}"><i class="mdi {i}"></i>{esc(label)}</button>'
-                       for t, label, i in TABS)
+                       for t, label, i in TABS if t != "story" or "story" in (self.data.get("options") or {}))
         self.root.innerHTML = (
             '<div class="pt-chat has-side">'
             '<div class="pt-chatwrap">'
@@ -382,6 +387,7 @@ class CampaignView:
                            f'<div class="pt-bubble">{md(ev["text"])}</div></div></div>')
             elif ev["type"] == "narration":
                 segs = ev.get("segments") or [{"speaker": "", "member_id": "", "text": ev["text"]}]
+                out.append(f'<span class="pt-turn-mark" data-turn="{esc(ev["id"])}"></span>')
                 for s in segs:
                     out.append(self._segment_html(s))
         story = [e for e in self.data.get("events") or [] if e["type"] in ("player_action", "narration", "note")]
@@ -585,6 +591,10 @@ class CampaignView:
             spawn(self._set_option(suggest_actions=bool(el.checked)), "suggestions")
             if not el.checked:
                 self._clear_sugs()
+        elif eid == "cg-story-on":
+            spawn(self._set_option(story=bool(el.checked)), "storyteller")
+        elif eid == "cg-story-want":
+            spawn(self._set_option(story_want=str(el.value or "")), "what you want")
         elif eid == "cg-rp-guard":
             spawn(self._set_option(guard=bool(el.checked)), "guard")
 
@@ -593,9 +603,12 @@ class CampaignView:
             _set_suggest(self.cid, bool(kw["suggest_actions"]))
             self.data["options"] = {**(self.data.get("options") or {}), "suggest_actions": bool(kw["suggest_actions"])}
         else:
-            r = await Campaigns().set_options(self.cid, kw.get("reply_length"), None, kw.get("guard"))
+            r = await Campaigns().set_options(self.cid, kw.get("reply_length"), None, kw.get("guard"),
+                                              kw.get("story"), kw.get("story_want"))
             if failed(r, "save that option"):
                 self._sync_rpbar()                             # back to what is stored
+                if self.tab == "story":
+                    self._render_side()
                 return
             self.data["options"] = {**r["options"], "suggest_actions": _suggest_on(self.cid)}
         if kw.get("suggest_actions"):
@@ -721,12 +734,35 @@ class CampaignView:
             if not self.scen and not self.scen_loading:
                 self.scen_loading, self.scen_req = True, self.scen_req + 1
                 spawn(self._load_scenario(self.scen_req, self.scen_secrets), "scenario")
+        elif self.tab == "story":
+            from ui.story_tab import tab_html
+            if not self._typing_want():                       # a reload doesn't take the words being typed
+                body.innerHTML = tab_html(self.told, self.data.get("options") or {})
+            self.told_req += 1                                # read again at every render: a turn may have told more
+            if not self._told_fresh:
+                spawn(self._load_told(self.told_req), "story")
+            self._told_fresh = False
         elif self.tab == "saves":
             body.innerHTML = self._saves_html()
         else:
             body.innerHTML = self._debug_html()
             if not self.debug:
                 spawn(self._load_debug(), "debug")
+
+    _told_fresh = False                       # the render that shows an answer doesn't ask for it again
+
+    def _typing_want(self) -> bool:
+        el = by_id("cg-story-want")
+        return bool(el) and js.document.activeElement == el
+
+    async def _load_told(self, req: int) -> None:
+        r = await Campaigns().story(self.cid)
+        if req != self.told_req or self.root is None:
+            return
+        self.told = r if isinstance(r, dict) else {"ok": False}
+        if self.tab == "story":
+            self._told_fresh = True
+            self._render_side()
 
     async def _load_scenario(self, req: int, secrets: bool) -> None:
         r = None
@@ -988,6 +1024,15 @@ class CampaignView:
             return
         if closest(ev, "[data-side]"):
             by_id("cg-side").classList.toggle("open")
+            return
+        link = closest(ev, "[data-turn-link]")
+        if link:
+            target = self.root.querySelector(f'[data-turn="{attr(link, "data-turn-link")}"]')
+            if target:
+                target.scrollIntoView(js.JSON.parse('{"behavior":"smooth","block":"start"}'))
+                by_id("cg-side").classList.remove("open")      # on a phone the panel covers the story
+            else:
+                toast("That turn is further back than this page shows.", "info", 4000)
             return
         t = closest(ev, "[data-tab]")
         if t:

@@ -90,6 +90,21 @@ async def relay(events) -> AsyncIterator[dict]:
 
 
 # ---- reading campaigns -------------------------------------------------------------------------------------
+async def has_storyteller(cur) -> bool:
+    """Whether this narrative_engine has the storyteller (STORY_CIRCLE_PLAN.md S-1), so its fields are only offered
+    where they do something. Asked of a campaign that can't exist: an engine with the route refuses it with its own
+    code, one without answers a bare 404. Any other trouble is a no: a hidden field is no loss."""
+    from services.ne_client import Refused
+
+    try:
+        await ne(cur).campaign_story("none")
+    except Refused as exc:
+        return exc.status == 404 and bool(exc.code)
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
 def ne(cur):
     """The player's narrative_engine (cards.NoProject without a project)."""
     from services.cards import _ne

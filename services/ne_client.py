@@ -269,6 +269,7 @@ ROUTES: Dict[str, Tuple[str, str]] = {
     "debug_campaign": ("GET", "/campaigns/{campaign_id}/debug"),
     "export_campaign": ("GET", "/campaigns/{campaign_id}/export"),
     "campaign_scenario": ("GET", "/campaigns/{campaign_id}/scenario"),
+    "campaign_story": ("GET", "/campaigns/{campaign_id}/story"),
     "list_summaries": ("GET", "/campaigns/{campaign_id}/summaries"),
     "restore_summary": ("POST", "/campaigns/{campaign_id}/summaries/{index}/restore"),
     "rebuild_memory": ("POST", "/campaigns/{campaign_id}/memory/rebuild"),
@@ -519,6 +520,11 @@ class NE:
         """The scenario the campaign started from (its kept copy) and the one it names now
         (CAMPAIGN_SCENARIO_PLAN.md S-1): {started_from, current, changed, deleted, secrets_included}."""
         return await self._op("campaign_scenario", params=_q(secrets=secrets), campaign_id=campaign_id)
+
+    async def campaign_story(self, campaign_id: str):
+        """What the storyteller has told (STORY_CIRCLE_PLAN.md): {mode, told, complete}. Never asked for with
+        `secrets`: nothing in Whimsy shows what is planned (D-2)."""
+        return await self._op("campaign_story", campaign_id=campaign_id)
 
     async def list_summaries(self, campaign_id: str):
         return await self._op("list_summaries", campaign_id=campaign_id)

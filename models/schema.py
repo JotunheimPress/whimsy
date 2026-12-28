@@ -43,6 +43,13 @@ class OpeningMessage(BaseModel):
         return v
 
 
+class ScenarioStory(BaseModel):
+    """What a scenario's story is about, for the storyteller (STORY_CIRCLE_PLAN.md). `need` is for the author alone."""
+    want: str = Field("", max_length=300)
+    need: str = Field("", max_length=300)
+    question: str = Field("", max_length=300)
+
+
 class RelationshipPreset(BaseModel):
     """A reusable scenario seed: context + starting relationship metrics for a new chat."""
     id: str = Field(default_factory=_uid)
@@ -85,6 +92,7 @@ class RelationshipPreset(BaseModel):
     # before it existed load with members = cast.
     members: List[str] = []
     initial_state: Dict[str, Any] = {}   # WorldState fields to start from (validated at campaign start)
+    story: ScenarioStory = Field(default_factory=ScenarioStory)
     seed_id: str = ""                    # the id it had in an imported seed pack
     created_at: str = Field(default_factory=_now)
     updated_at: str = Field(default_factory=_now)

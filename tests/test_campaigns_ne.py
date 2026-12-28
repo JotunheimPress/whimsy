@@ -125,7 +125,7 @@ def test_open_gives_the_page_its_shapes_with_whimsys_names(harbor, narrative_eng
     assert o["known"] == [{"id": "vault", "name": "The vault", "content": "Below."}]   # public facts aren't "found"
     assert [c["revision"] for c in o["checkpoints"]] == [1]
     assert {c["name"] for c in o["library"]} == {"Mara Vell", "Old Tom"}
-    assert o["options"] == {"reply_length": "", "guard": True}
+    assert o["options"] == {"reply_length": "", "guard": True, "story": "off", "story_want": ""}
     assert narrative_engine.calls("GET", f"/campaigns/{cid}/export")[0].url.params.get("secrets") is None
     gone = run(b.open("nope"))
     assert gone["ok"] is False and gone["gone"]
@@ -265,10 +265,10 @@ def test_options_go_to_narrative_engine_but_suggestions_stay_in_the_browser(harb
     r = run(b.set_options(cid, "short", None, False))
     assert body(narrative_engine.calls("PATCH", f"/campaigns/{cid}/options")[0]) == {"reply_length": "short",
                                                                                       "guard": False}
-    assert r == {"ok": True, "options": {"reply_length": "short", "guard": False}}
+    assert r == {"ok": True, "options": {"reply_length": "short", "guard": False, "story": "off", "story_want": ""}}
     r = run(b.set_options(cid, None, True, None))
     assert len(narrative_engine.calls("PATCH", f"/campaigns/{cid}/options")) == 1         # nothing sent
-    assert r == {"ok": True, "options": {"reply_length": "short", "guard": False, "suggest_actions": True}}
+    assert r == {"ok": True, "options": {"reply_length": "short", "guard": False, "story": "off", "story_want": "", "suggest_actions": True}}
 
 
 def test_suggestions_and_the_cast_export(harbor, narrative_engine):

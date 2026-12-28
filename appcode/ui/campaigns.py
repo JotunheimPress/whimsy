@@ -199,6 +199,12 @@ class Wizard:
             '<label>Who they are<textarea id="cw-new-desc" rows="3" maxlength="4000" '
             'placeholder="A line or two: who they are and why they\'re here."></textarea></label></div>'
             '<label>Name<input type="text" id="cw-name" maxlength="120" placeholder="Leave empty for “World: Scenario”"></label>'
+            + ('' if not d.get("storyteller") else
+            '<label>What does your character want? (optional)<input type="text" id="cw-want" maxlength="300" '
+            'placeholder="To find my brother, to be left alone…"></label>'
+            '<label class="pt-check plain"><input type="checkbox" id="cw-story" checked>Let a storyteller shape this campaign</label>'
+            '<p class="pt-dim">It gives the story a direction around your character, and never says where it is going.</p>')
+            +
             '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
             '<button class="pt-btn primary" data-start="1"><i class="mdi mdi-play"></i>Start</button></div></div>')
         p = self.modal.panel
@@ -277,15 +283,19 @@ class Wizard:
             persona, new = "", {"name": str(p.querySelector("#cw-new-name").value).strip(),
                                 "pronouns": str(p.querySelector("#cw-new-pronouns").value).strip(),
                                 "description": str(p.querySelector("#cw-new-desc").value).strip()}
+        told = p.querySelector("#cw-story")                    # only there when narrative_engine has a storyteller
         r = await Campaigns().create(str(p.querySelector("#cw-world").value), persona,
                                      str(p.querySelector("#cw-scen").value), str(p.querySelector("#cw-name").value).strip(),
-                                     new)
+                                     new, bool(told and told.checked),
+                                     str(p.querySelector("#cw-want").value).strip() if told else "")
         if r.get("field") == "name":
             p.querySelector("#cw-new-name").focus()
         if r.get("persona"):
             self._keep(r["persona"])
         if failed(r, "start the campaign"):
             return
+        if r.get("story_off"):
+            toast("Started without the storyteller. You can turn it on in the campaign's Story tab.", "info", 6000)
         self.modal.close()
         self.view.wizard = None
         spawn(self.view.app.refresh(), "shell")            # the rail's campaigns

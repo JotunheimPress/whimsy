@@ -37,7 +37,7 @@ PLAYER_FIELDS = ("name", "title", "pronouns", "description", "background", "appe
 WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", "cast", "relationship_mode",
                 "extra", "created_at", "updated_at")
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",
-                   "members", "people", "opening", "initial_state", "created_at", "updated_at")
+                   "members", "people", "opening", "initial_state", "story", "created_at", "updated_at")
 TARGET_OUT = {"her": "core", "me": "player"}
 TARGET_IN = {v: k for k, v in TARGET_OUT.items()}
 _STORED = ("id", "project_id", "created_at", "updated_at")

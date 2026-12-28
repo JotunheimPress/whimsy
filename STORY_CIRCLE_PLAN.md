@@ -27,7 +27,7 @@ None.
 
 ## Steps
 
-### [ ] S-1: a playthrough can have a story
+### [x] S-1: a playthrough can have a story
 - Files: `appcode/ui/campaigns.py`, `appcode/ui/campaign.py`, `appcode/ui/people.py`, `appcode/bff/campaigns.py`,
   `services/catalog.py`, `services/ne_client.py`, `models/schema.py`, `tests/test_campaigns_ne.py`,
   `tests/test_people_ne.py`.
@@ -38,8 +38,9 @@ None.
   are hidden.
 - Needs: narrative_engine S-2
 - Ticket: #14
+- Done 2026-12-27: the whole suite, 507 passed, 1 skipped (`tests/test_story_tab.py`: starting with it, the switch, the campaign editor, an older narrative_engine); wizard, editor and switch used in a browser against scratch services.
 
-### [ ] S-2: a Story tab tells what has happened
+### [x] S-2: a Story tab tells what has happened
 - Files: `appcode/ui/story_tab.py` (new), `appcode/ui/campaign.py`, `appcode/bff/campaigns.py`,
   `services/ne_client.py`, `whimsy_web/assets/help.html`, `tests/test_story_tab.py` (new).
 - Values: the told lines, oldest first, each opening the turn it came from. Before there are any: "Your story will
@@ -48,6 +49,7 @@ None.
 - Check: tests; in a browser, a marker placed in a planned beat is in no answer the server sends, Debug included.
 - Needs: S-1, narrative_engine S-7
 - Ticket: #15
+- Done 2026-12-27: tests as in S-1; in a browser, a marker in the planned beats was in none of the 74 answers the page got, Debug included; a told line opens its turn; no console errors; also looked at on a phone-sized window.
 
 ### [ ] S-3: live on the workstation
 - **Changes a running service: ask first**, together with narrative_engine S-8. Undo: the tagged rollback image.
@@ -66,3 +68,11 @@ None.
 - Showing which beat the story is in.
 
 ## Decided while building
+
+- **D-5: The switch and "What does your character want?" are in the Story tab,** not the row under the story, which is
+  full, and where they sit beside what they shape. Cost if wrong: moving two controls. (S-1)
+- **D-6: Whether narrative_engine has the storyteller is asked of its story route,** for a campaign that can't exist: an
+  engine with the route refuses with its own code, an older one with a bare 404. One small call when the campaign list
+  or the presets open. Cost if wrong: the fields are hidden or do nothing. (S-1)
+- **D-7: The labels say "campaign" until World eras S-1 renames it to playthrough,** so one screen doesn't use two
+  names for one thing. (S-1)

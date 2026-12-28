@@ -555,7 +555,21 @@ class PresetEditor:
                 '<p class="pt-dim pt-open-tip"><b>Cast.</b> Who is part of this storyline (they join the '
                 'world\'s cast too), and who is in the opening scene: a campaign started from this '
                 'scenario begins with them there.</p>'
-                f'<div class="pt-member-list">{boxes}</div></details>')
+                f'<div class="pt-member-list">{boxes}</div>' + self._story_html(view) + '</details>')
+
+    def _story_html(self, view) -> str:
+        """What the story is about, for the storyteller (STORY_CIRCLE_PLAN.md S-1)."""
+        if not view.data.get("storyteller"):
+            return ""
+        s = self.p.get("story") or {}
+        return ('<p class="pt-dim pt-open-tip"><b>The story.</b> For the storyteller, when a campaign uses it. '
+                'All optional: what you leave empty, it decides.</p>'
+                f'<label>The story\'s question<input type="text" id="pr-st-question" maxlength="300" '
+                f'value="{esc(s.get("question") or "")}" placeholder="Can a family that hides ever be at home?"></label>'
+                f'<label>What the player\'s character wants<input type="text" id="pr-st-want" maxlength="300" '
+                f'value="{esc(s.get("want") or "")}" placeholder="To keep the secret"></label>'
+                f'<label>What they really need (players won\'t see this)<input type="text" id="pr-st-need" '
+                f'maxlength="300" value="{esc(s.get("need") or "")}" placeholder="To be known"></label>')
 
     def _pack_html(self, view) -> str:
         """Create adventure pack, for a saved scenario with a world (ADVENTURE_PACKS_PLAN.md D-2)."""
@@ -643,6 +657,9 @@ class PresetEditor:
                            "cast": [attr(b, "data-pcast") for b in panel.querySelectorAll("[data-pcast]") if b.checked],
                            "members": [attr(b, "data-pmember") for b in panel.querySelectorAll("[data-pmember]")
                                        if b.checked]})
+        if panel.querySelector("#pr-st-need"):
+            fields.update({"story": {k: str(panel.querySelector(f"#pr-st-{k}").value).strip()
+                                     for k in ("question", "want", "need")}})
         for el in panel.querySelectorAll("[data-key]"):
             fields[attr(el, "data-key")] = float(el.value)
         r = await People().save_preset(self.p.get("id", ""), fields)
