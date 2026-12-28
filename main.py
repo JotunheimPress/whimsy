@@ -142,7 +142,8 @@ def _interview_view(iv) -> dict:
             "kind_label": kind.label if kind else iv.kind,
             "aspect_list": [a.model_dump() for a in (kind.aspects if kind else [])],
             "review": creator.review(iv) if iv.status in ("generated", "imported") and kind else None,
-            "imported": (iv.result or {}).get("imported")}
+            "imported": (iv.result or {}).get("imported"),
+            **(kind.ready(iv) if kind and kind.ready else {})}
 
 
 _creator_tasks: set = set()                    # strong refs: the loop keeps only weak ones
@@ -423,7 +424,7 @@ async def import_interview(iid: str, cur: Ctx = Depends(get_ctx)):
     async with lock:
         iv = _interview(cur, iid)
         try:
-            await creator.do_import(iv, cur)
+            await (creator.play if creator.kind_of(iv).steps else creator.do_import)(iv, cur)
         except creator.CreatorError as exc:
             creator.save(cur.creators, iv)
             raise HTTPException(400, str(exc))

@@ -10,15 +10,24 @@ Unlike the other kinds nobody is interviewed: each step is a screen of fields to
 step when asked (`creator.suggest`, `creator.fill`, or a document). Its prompts hold the steps up to this one, and only
 this step's fields. Nothing is made until the player starts playing (D-11).
 
+**Start playing** (`creator.play`) makes, in this order: the World; the era with its cast and campaign, as a seed pack; the
+era's place in the World; the persona; the story. Each id is kept in the draft as it is made, so a try after a failure goes on
+from there, with the draft as it is by then: until the story starts, everything can still be changed.
+
 Who the player is, is theirs to choose: the AI is never asked for `you_kind`, `you_id`, or which of the cast they play.
 An open `you_kind` means someone new. For a persona they have, the page sets `you_id` and `you_name`.
 """
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict, List, Optional
 
-from models.schema import Aspect, AspectState, Interview
-from services import creator
+from models.schema import Aspect, AspectState, Interview, Persona, World
+from services import creator, npc
+from services.creator_kinds import _fit, _named, _ne, _pack_zip, values
+
+log = logging.getLogger(__name__)
+CAMPAIGN = "beginning"                       # the campaign's id in the pack
 
 NEW, CAST, MINE = "new", "cast", "mine"
 YOU = ("you_name", "you_pronouns", "you_role", "you_about", "you_id")
@@ -87,8 +96,174 @@ def _changed(iv: Interview, key: str, before: Any) -> None:
         iv.aspects[k] = AspectState(**back[k]) if k in back else AspectState()
 
 
-def _later(*_a, **_k):
-    raise creator.CreatorError("a story can't be started from here yet")
+# --- what is still needed, and what will be left out ------------------------------------------------------------
+def people(iv: Interview) -> List[Dict[str, str]]:
+    """The cast's lines as `{id, name, role, about}`, each name once."""
+    out: List[Dict[str, str]] = []
+    for line in value(iv, "cast") or []:
+        name, role, about = _named(line)
+        if name and name.lower() not in [p["name"].lower() for p in out]:
+            cid = npc.clean_id(name)
+            if not cid or cid in [p["id"] for p in out]:
+                cid = f"person_{len(out) + 1}"
+            out.append({"id": cid, "name": name[:80], "role": role, "about": about})
+    return out
+
+
+def _played(iv: Interview) -> Dict[str, str]:
+    """Who of the cast the player plays, {} when none (or they aren't in the cast any more)."""
+    name = str(value(iv, "you_name") or "").lower()
+    return next((p for p in people(iv) if p["name"].lower() == name), {}) if you_kind(iv) == CAST else {}
+
+
+def _present(iv: Interview) -> tuple:
+    """`([ids], [names that aren't in the cast])` of who is there at the start, without the one who is played."""
+    ids = {p["name"].lower(): p["id"] for p in people(iv)}
+    you = _played(iv).get("id") or str(value(iv, "you_name") or "").lower()
+    here, unknown = [], []
+    for name in value(iv, "present") or []:
+        cid = _fit(name, ids)
+        if you and you in (cid, name.lower()):
+            continue
+        if cid and cid not in here:
+            here.append(cid)
+        elif not cid:
+            unknown.append(name)
+    return here, unknown
+
+
+def ready(iv: Interview) -> Dict[str, List[str]]:
+    """`missing`: the fields to fill before starting. `notes`: what will happen that the player may not expect."""
+    missing = [a.key for a in STORY.aspects if a.required and value(iv, a.key) is None]
+    if you_kind(iv) == MINE:
+        missing += [] if value(iv, "you_id") else ["you_id"]
+    elif not (_played(iv) if you_kind(iv) == CAST else value(iv, "you_name")):
+        missing.append("you_name")
+    notes = [f"{n} isn't in the cast, so they are left out of the first scene." for n in _present(iv)[1]]
+    name = value(iv, "you_name")
+    if you_kind(iv) != CAST and name and str(name).lower() in [p["name"].lower() for p in people(iv)]:
+        notes.append(f"{name} is also in the cast, so there would be two. Take them out of the cast, or play them from it.")
+    order = [a.key for a in STORY.aspects]
+    return {"missing": sorted(missing, key=order.index), "notes": notes}
+
+
+# --- Start playing ----------------------------------------------------------------------------------------------
+def _files(iv: Interview, cur=None) -> Dict[str, Any]:
+    """The era, its cast and its campaign as a seed pack, and beside it the World and who is played."""
+    if missing := ready(iv)["missing"]:
+        labels = {a.key: a.label.lower() for a in STORY.aspects} | {"you_id": "who you play"}
+        raise creator.CreatorError("Still needed: " + ", ".join(labels[k] for k in missing) + ".")
+    v, cast = values(iv), people(iv)
+    seed = npc.clean_id(f"story_{iv.id}")       # not from a name: those may change between two tries
+    files: Dict[str, Any] = {"world.json": {"id": seed, "name": v["era_name"], "description": v["era_about"],
+                                            "cast": [p["id"] for p in cast], "lore": []}}
+    for p in cast:
+        files[f"characters/{p['id']}.json"] = {
+            "id": p["id"], "name": p["name"], "role": p["role"][:40],
+            "description": "\n\n".join(x for x in (f"Role: {p['role']}." if p["role"] else "", p["about"]) if x)}
+    here = _present(iv)[0]
+    files[f"scenarios/{CAMPAIGN}.json"] = {
+        "id": CAMPAIGN, "name": v.get("campaign_name") or v["era_name"], "world_id": seed, "premise": v.get("want", ""),
+        "start_location": v.get("start_place", ""), "cast": here, "initial_state": {"active_npc_ids": here},
+        "opening": [{"kind": "narrator", "text": v["opening"]}]}
+    you = {k: v.get(k, "") for k in YOU}
+    files["_world"] = {"name": v["world_name"], "description": v["world_about"], "rules": "\n".join(v.get("world_rules") or [])}
+    files["_you"] = {**you, "kind": you_kind(iv), "you_name": _played(iv).get("name") or you["you_name"]}
+    return files
+
+
+def _check(files: Dict[str, Any], cur=None) -> Dict[str, Any]:
+    return {"warnings": [], "summary": files["_world"]["name"]}
+
+
+async def _world(cur, want: Dict[str, str], made: Dict[str, Any]) -> str:
+    """The World: the one an earlier try made, as the draft has it now, or a new one."""
+    from services import catalog
+
+    stored = await catalog.raw(cur, "world", made.get("world") or "")
+    if stored is None and (sent := made.get("world_sent")):     # the answer to an earlier try never came: it may be there
+        stored = next((w for w in await catalog.raw_all(cur, "world") if w.get("kind") == "setting"
+                       and all((w.get(k) or "") == x for k, x in sent.items())), None)
+    if stored is None:
+        made["world_sent"] = want
+    base = catalog.world_from_ne(stored) if stored is not None else World(kind="setting")
+    body = catalog.world_to_ne(base.model_copy(update=want), stored)
+    saved = await catalog.put(cur, "world", body, stored["id"] if stored is not None else "")
+    if saved is None:
+        raise creator.CreatorError("The world couldn't be saved. Try again.")
+    made["world"] = saved["id"]
+    return saved["id"]
+
+
+async def _persona(cur, you: Dict[str, str], era: Dict[str, Any], made: Dict[str, Any]) -> str:
+    """Who is played: theirs, one of the cast (`adopt`), or someone new. The one an earlier try made is used again if it
+    is still who they play, with what the draft says now."""
+    from services import adopt, cards, catalog, persona_io
+
+    if you["kind"] == MINE:
+        if await catalog.raw(cur, "player", you["you_id"]) is None:
+            raise creator.CreatorError("That persona isn't there any more. Choose again who you play.")
+        return you["you_id"]
+    who = _who(you["kind"], you["you_name"])
+    if you["kind"] == CAST:
+        names = {c["id"]: c["name"] for c in await cards.names(cur)}
+        card = next((c for c in era.get("cast") or [] if names.get(c, "").lower() == you["you_name"].lower()), "")
+        try:
+            p = await adopt.adopt(cur, card, you["you_about"] or None)
+        except adopt.CantPlay as exc:
+            raise creator.CreatorError(str(exc)) from exc
+        want = {k: x for k, x in (("background", you["you_about"]), ("pronouns", you["you_pronouns"])) if x}
+    else:
+        want = persona_io.clean({"name": you["you_name"], "pronouns": you["you_pronouns"], "title": you["you_role"],
+                                 "background": you["you_about"]})
+        before = made.get("persona") or {}
+        p = await catalog.persona(cur, before.get("id") or "") if before.get("who") == who else None
+        if p is None and before.get("who") == who and (sent := before.get("sent")):                    # as the World
+            p = next((x for x in await catalog.personas(cur) if all(getattr(x, k) == v for k, v in sent.items())), None)
+        if p is None:
+            made["persona"] = {"who": who, "id": "", "sent": want}
+            p = await catalog.save_persona(cur, Persona(**want), None, new=True)
+    if p is not None and any(getattr(p, k) != x for k, x in want.items()):
+        p = await catalog.save_persona(cur, p.model_copy(update=want), await catalog.raw(cur, "player", p.id))
+    if p is None:
+        raise creator.CreatorError("Your persona couldn't be saved. Try again.")
+    made["persona"] = {"who": who, "id": p.id}
+    return p.id
+
+
+async def _start(files: Dict[str, Any], cur) -> Dict[str, Any]:
+    return await _ne(_make(files, cur))
+
+
+async def _make(files: Dict[str, Any], cur) -> Dict[str, Any]:
+    from services import campaign_view, catalog
+
+    made, ne = files.setdefault("_made", {}), campaign_view.ne(cur)
+    world_id = await _world(cur, files["_world"], made)
+    # Found again by its seed id; `replace` brings what was changed since the last try.
+    again = "era" in made
+    made.setdefault("era", "")
+    report = await ne.import_seed_pack(_pack_zip(files), replace=True if again else None)
+    era_id = made["era"] = report["world_id"]
+    era = await catalog.raw(cur, "world", era_id)
+    if era is not None and era.get("builds_on") != world_id:
+        era = await catalog.put(cur, "world", {**era, "builds_on": world_id}, era_id)
+    sc = next((s for s in await catalog.raw_all(cur, "scenario")
+               if s.get("world_id") == era_id and s.get("seed_id") == CAMPAIGN), None)
+    if era is None or sc is None:
+        raise creator.CreatorError("The story engine didn't keep all of it. Try again.")
+    name = files[f"scenarios/{CAMPAIGN}.json"]["name"]
+    story = next((c["id"] for c in await campaign_view.all_campaigns(cur) if c.get("scenario_id") == sc["id"]), "")
+    if not story:
+        persona_id = await _persona(cur, files["_you"], era, made)
+        story = (await ne.create_campaign({"world_id": era_id, "player_id": persona_id, "scenario_id": sc["id"],
+                                           "name": name}))["campaign"]["id"]
+        try:
+            if not await catalog.default_id(cur):
+                await catalog.set_default(cur, persona_id)
+        except Exception:  # noqa: BLE001 - the story stands; only the "in use" mark is missing
+            log.warning("story %s started, but its persona wasn't marked in use", story, exc_info=True)
+    return {"open": f"#/campaign/{story}", "label": name, "campaign_id": story, "scenario_id": sc["id"], "world_id": era_id}
 
 
 def _a(step: str, key: str, label: str, hint: str, chars: int, items: Optional[int] = None, **more) -> Aspect:
@@ -122,5 +297,5 @@ STORY = creator.register(creator.Kind(
         _a("beginning", "present", "Who is there at the start", "Names from the cast, only those in the first scene.", 80, 8),
         _a("beginning", "want", "What you want", "What the player's character is after as the story opens, in a sentence.", 300),
     ],
-    wanted=_wanted, step_rules=_rules, changed=_changed,
-    generate=_later, check=_later, do_import=_later))
+    wanted=_wanted, step_rules=_rules, changed=_changed, ready=ready,
+    generate=_files, check=_check, do_import=_start))

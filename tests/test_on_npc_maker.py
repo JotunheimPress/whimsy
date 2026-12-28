@@ -34,6 +34,7 @@ SUITES = [
     "tests/test_people_ne.py",           # personas and scenarios
     "tests/test_creator.py",             # Create with AI's imports
     "tests/test_creator_kinds.py",
+    "tests/test_creator_story.py",       # a first story, set up step by step
     "tests/test_cast_membership.py",     # a cast member's worlds and scenarios
     "tests/test_studio_portraits.py",    # S-5
     "tests/test_creator_npc.py",         # S-6

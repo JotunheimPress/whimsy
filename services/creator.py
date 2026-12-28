@@ -77,6 +77,7 @@ class Kind:
     wanted: Optional[Callable[[Interview, str], List[str]]] = None       # the step's keys the AI may write now
     step_rules: Optional[Callable[[Interview, str], str]] = None         # what its prompts for a step add
     changed: Optional[Callable[[Interview, str, Any], None]] = None      # after a hand edit: (iv, key, value before)
+    ready: Optional[Callable[[Interview], Dict[str, List[str]]]] = None  # {"missing": [keys], "notes": [...]}
 
     @property
     def steps(self) -> List[str]:
@@ -776,6 +777,22 @@ async def do_import(iv: Interview, cur) -> Interview:
     iv.result = {**iv.result, "imported": out}
     iv.status = "imported"
     return iv
+
+
+async def play(iv: Interview, cur) -> Interview:
+    """A kind with steps, made straight from its draft: the AI fills nothing in, and there is no review. When it fails, the
+    draft can still be changed, and what was made (`files["_made"]`) is kept for the next try."""
+    if iv.status == "imported":
+        return iv
+    kind = kind_of(iv)
+    files = await _maybe(kind.generate(iv, cur))
+    files["_made"] = ((iv.result or {}).get("files") or {}).get("_made") or {}
+    iv.result, iv.status = {"files": files}, "generated"
+    try:
+        return await do_import(iv, cur)
+    finally:
+        if iv.status != "imported":
+            iv.status = "asking"
 
 
 def review(iv: Interview) -> Dict[str, Any]:

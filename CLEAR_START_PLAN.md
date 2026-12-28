@@ -160,7 +160,7 @@ None.
 - Ticket: #25
 - Done 2026-12-28: tests/test_creator_story.py → 14 passed (ideas save nothing; a fill never touches a typed field, not even one typed while the AI works; an unreadable answer leaves the fields open with the message; no prompt holds a later step's fields); whole suite → 579 passed, 1 skipped and the known routes test. The model was a stand-in; the real one is S-9.
 
-### [ ] S-7: "Start playing" makes it all, once
+### [x] S-7: "Start playing" makes it all, once
 - Files: `services/creator_story.py`, `tests/test_creator_story.py`.
 - Interfaces: the kind's `generate`, `check` and `do_import`. In order: the World (`kind: "setting"`); the era with its cast and
   campaign as a seed pack, then its `builds_on`; the persona; the playthrough. Each id is kept in `result["_made"]` as it is
@@ -170,6 +170,7 @@ None.
   each; the same on a project on npc_maker (`tests/test_on_npc_maker.py`).
 - Needs: S-5, S-6
 - Ticket: #26
+- Done 2026-12-28: tests/test_creator_story.py → 41 passed (all six kinds of thing arrive once; each of the five calls refused, or done with its answer lost, then the draft changed and tried again: one of each, with the changes); tests/test_on_npc_maker.py with it added → 2 passed; whole suite → 606 passed, 1 skipped and the known routes test. The pack also went through narrative_engine's own importer on a throwaway store, three times over: one of each, no warnings, the era still in its World.
 
 ### [ ] S-8: The guided setup, explained as you go
 - Files: `appcode/ui/setup.py` (new, `#/new-story` and `#/new-story/<id>`), `appcode/ui/setup_text.py` (new: the words below, no
@@ -235,3 +236,7 @@ None.
   empty. The other kinds still save the draft they started from, as before. (Claude)
 - **D-20: Unfinished stories aren't listed under Create with AI,** whose page can't show them; `Creator.overview` gives them as
   `stories`, for S-8 to show on Play. (Claude)
+- **D-21: The draft can be changed until the story starts, also after "Start playing" failed.** A retry updates what the last one
+  made instead of making it again. Otherwise someone whose choice can't work (one of the cast, on an older engine) would be
+  stuck. A persona already made for someone they no longer play is left on Personas, not deleted. (Claude)
+- **D-22: "Start playing" fills nothing in.** With something missing it says what. The other kinds let the AI fill it. (Claude)

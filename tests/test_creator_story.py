@@ -1,5 +1,5 @@
-"""A story set up step by step (CLEAR_START_PLAN.md S-6): the draft, and the AI's help with one step at a time, on a
-stand-in model.
+"""A story set up step by step (CLEAR_START_PLAN.md S-6, S-7): the draft, the AI's help with one step at a time on a
+stand-in model, and Start playing, which makes all of it once.
 
     .venv/bin/python -m pytest -q tests/test_creator_story.py
 """
@@ -19,12 +19,6 @@ from services import creator, creator_story
 
 def run(coro):
     return asyncio.run(coro)
-
-
-@pytest.fixture
-def cur(tmp_path):
-    from types import SimpleNamespace
-    return SimpleNamespace(user=SimpleNamespace(id="u1"), creators=tmp_path / "creators", project="p1")
 
 
 @pytest.fixture
@@ -218,3 +212,162 @@ def test_a_story_has_its_own_page_not_create_with_ai(cur):
     new(cur)
     assert "story" not in [k["name"] for k in run(main.creator_kinds(cur=cur))]
     assert [i["steps"] for i in run(main.list_interviews(cur=cur))] == [True]
+
+
+# --- Start playing (S-7) ----------------------------------------------------------------------------------------
+STORY = dict(AMBER, world_rules=["Only the family walks in shadow."], you_name="Wren Hale", you_pronouns="she/her",
+             you_role="cartographer", you_about="Come to map the shadows.", campaign_name="Greenwood", start_place="A hospital",
+             opening="You wake in a white room.", present=["Flora", "Eric"], want="Find out who you are.")
+CORWIN = dict(STORY, you_kind="cast")
+
+
+def corwin(cur, **more):
+    iid = new(cur, **{k: v for k, v in CORWIN.items() if not k.startswith("you_") or k == "you_kind"})
+    for k, v in {"you_name": "Corwin", "you_about": "He woke here.", "you_pronouns": "he/him", **more}.items():
+        type_in(cur, iid, k, v)
+    return iid
+
+
+def start(cur, iid):
+    return run(main.import_interview(iid, cur=cur))
+
+
+def kinds(ne, cur):
+    """How many there are of each: Worlds, eras, cast, personas, campaigns, stories."""
+    w = list(ne.store("worlds", cur.project).values())
+    return (sum(x.get("kind") == "setting" for x in w), sum(x.get("kind") != "setting" for x in w),
+            *(len(ne.store(k, cur.project)) for k in ("templates", "players", "scenarios")), len(ne.campaigns.store(cur.project)))
+
+
+def test_start_playing_makes_it_all_and_a_second_press_nothing(cur, narrative_engine):
+    iid = new(cur, **STORY)
+    out = start(cur, iid)
+    assert out["status"] == "imported" and out["missing"] == []
+    assert out["notes"] == ["Eric isn't in the cast, so they are left out of the first scene."]
+    assert kinds(narrative_engine, cur) == (1, 1, 2, 1, 1, 1)
+    worlds = narrative_engine.store("worlds", cur.project).values()
+    world, era = next(w for w in worlds if w.get("kind") == "setting"), next(w for w in worlds if w.get("kind") != "setting")
+    assert (world["name"], world["rules"]) == ("Amber", "Only the family walks in shadow.")
+    assert (era["name"], era["builds_on"]) == ("Where the books start", world["id"])
+    wren, = narrative_engine.store("players", cur.project).values()
+    assert (wren["name"], wren["pronouns"], wren["title"], wren["background"]) == (
+        "Wren Hale", "she/her", "cartographer", "Come to map the shadows.")
+    story = narrative_engine.campaigns.store(cur.project)[out["imported"]["campaign_id"]]["campaign"]
+    assert (story["name"], story["player_id"], story["world_id"]) == ("Greenwood", wren["id"], era["id"])
+    assert out["imported"]["open"] == f"#/campaign/{out['imported']['campaign_id']}"
+    assert narrative_engine.chat_settings[cur.project]["default_player_id"] == wren["id"]
+    assert start(cur, iid)["imported"] == out["imported"] and kinds(narrative_engine, cur) == (1, 1, 2, 1, 1, 1)
+
+
+def test_the_pack_says_what_the_draft_says(cur):
+    files = creator_story._files(creator.load(cur.creators, corwin(cur, present=["Corwin", "Flora"])))
+    sc = files["scenarios/beginning.json"]
+    assert sc["cast"] == ["flora"] == sc["initial_state"]["active_npc_ids"]                 # not who is played
+    assert (sc["premise"], sc["start_location"]) == ("Find out who you are.", "A hospital")
+    assert sc["opening"] == [{"kind": "narrator", "text": "You wake in a white room."}]
+    assert files["world.json"]["cast"] == ["corwin", "flora"]
+    assert files["characters/flora.json"] == {"id": "flora", "name": "Flora", "role": "his sister",
+                                              "description": "Role: his sister.\n\nguarded"}
+
+
+def test_playing_one_of_the_cast(cur, narrative_engine):
+    assert start(cur, corwin(cur))["status"] == "imported"
+    assert kinds(narrative_engine, cur) == (1, 1, 2, 1, 1, 1)
+    p, = narrative_engine.store("players", cur.project).values()
+    card = narrative_engine.store("templates", cur.project)[p["template_id"]]
+    assert card["name"] == "Corwin" and (p["name"], p["pronouns"], p["background"]) == ("Corwin", "he/him", "He woke here.")
+
+
+def test_playing_a_persona_they_have(cur, narrative_engine):
+    from models.schema import Persona
+    from tests.ne_helpers import put
+    put(cur, Persona(id="mine", name="Kit"))
+    iid = new(cur, **STORY)
+    for k, v in (("you_kind", "mine"), ("you_id", "gone"), ("you_name", "Kit")):
+        type_in(cur, iid, k, v)
+    with pytest.raises(HTTPException) as e:
+        start(cur, iid)
+    assert e.value.detail == "That persona isn't there any more. Choose again who you play."
+    type_in(cur, iid, "you_id", "mine")
+    out = start(cur, iid)
+    assert kinds(narrative_engine, cur) == (1, 1, 2, 1, 1, 1)
+    assert narrative_engine.campaigns.store(cur.project)[out["imported"]["campaign_id"]]["campaign"]["player_id"] == "mine"
+
+
+def test_nothing_is_made_while_something_is_missing(cur, narrative_engine, model):
+    iid = corwin(cur, you_name="Benedict", opening="")
+    view = run(main.get_interview(iid, cur=cur))
+    assert view["missing"] == ["you_name", "opening"]
+    with pytest.raises(HTTPException) as e:
+        start(cur, iid)
+    assert e.value.detail == "Still needed: your character's name, the opening."
+    assert kinds(narrative_engine, cur) == (0, 0, 0, 0, 0, 0) and not model["prompts"]
+    assert run(main.get_interview(iid, cur=cur))["status"] == "asking"
+    twice = new(cur, **dict(STORY, you_name="flora"))
+    assert "also in the cast" in run(main.get_interview(twice, cur=cur))["notes"][1]
+
+
+def writes(cur, ne, who):
+    """The calls that change something in a start that works, in order."""
+    before = len(ne.requests)
+    start(cur, who(cur))
+    return [(r.method, r.url.path) for r in ne.requests[before:] if r.method != "GET"]
+
+
+@pytest.mark.parametrize("who", [lambda cur: new(cur, **STORY), corwin], ids=["new", "cast"])
+@pytest.mark.parametrize("arrives", [False, True], ids=["refused", "answer-lost"])
+@pytest.mark.parametrize("nth", range(5))
+def test_a_failure_anywhere_then_another_try_leaves_one_of_each(cur, narrative_engine, who, arrives, nth):
+    import httpx
+    ne, seen = narrative_engine, {"n": -1}
+
+    def fail(req):
+        if req.method == "GET":
+            return None
+        seen["n"] += 1
+        if seen["n"] != nth:
+            return None
+        if arrives:                                          # it was done, and the answer never came back
+            ne.answer = None
+            ne._handle(req)
+            ne.answer = fail
+        return httpx.Response(503, json={"detail": "busy"})
+    iid = who(cur)
+    ne.answer = fail
+    with pytest.raises(HTTPException) as e:
+        start(cur, iid)
+    assert e.value.detail
+    assert run(main.get_interview(iid, cur=cur))["status"] == "asking"           # still theirs to change
+    type_in(cur, iid, "world_about", "One true city.")                           # and changed before the next try
+    type_in(cur, iid, "you_about", "Someone else's words.")
+    ne.answer = None
+    assert start(cur, iid)["status"] == "imported"
+    assert kinds(ne, cur) == (1, 1, 2, 1, 1, 1)
+    eras = [w for w in ne.store("worlds", cur.project).values() if w.get("kind") != "setting"]
+    world = next(w for w in ne.store("worlds", cur.project).values() if w.get("kind") == "setting")
+    assert eras[0]["builds_on"] == world["id"]
+    if nth < 4:                                              # the story hadn't started, so the changes are in it
+        assert world["description"] == "One true city."
+        assert [p["background"] for p in ne.store("players", cur.project).values()] == ["Someone else's words."]
+
+
+def test_the_failures_above_are_every_call_that_changes_something(cur, narrative_engine):
+    got = [(m, p.split("/", 5)[-1]) for m, p in writes(cur, narrative_engine, lambda c: new(c, **STORY))]
+    assert [m for m, _ in got] == ["POST", "POST", "PUT", "POST", "POST", "PATCH"], got        # the last only marks the persona in use
+
+
+def test_after_a_failure_someone_else_can_be_played(cur, narrative_engine, monkeypatch):
+    from services import adopt
+
+    async def old_engine(*_a, **_k):
+        raise adopt.CantPlay(adopt.TOO_OLD)
+    iid = corwin(cur)
+    monkeypatch.setattr(adopt, "adopt", old_engine)
+    with pytest.raises(HTTPException) as e:
+        start(cur, iid)
+    assert e.value.detail == adopt.TOO_OLD
+    type_in(cur, iid, "you_kind", "new")
+    type_in(cur, iid, "you_name", "Wren Hale")
+    assert start(cur, iid)["status"] == "imported"
+    assert kinds(narrative_engine, cur) == (1, 1, 2, 1, 1, 1)
+    assert [p["name"] for p in narrative_engine.store("players", cur.project).values()] == ["Wren Hale"]
