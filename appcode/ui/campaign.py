@@ -949,7 +949,7 @@ class CampaignView:
                 + "".join(rows)
                 + '<h3 class="pt-sub">Share</h3>'
                 '<p class="pt-dim">To share this story\'s start with others, make its campaign an adventure pack: '
-                'Presets → the campaign → Create adventure pack.</p>'
+                'Worlds → Campaigns → the campaign → Create adventure pack.</p>'
                 '<h3 class="pt-sub">Export</h3>'
                 '<p class="pt-dim">The cast, how they stand, what you know and the story, as a file other apps can read.</p>'
                 '<label class="pt-check"><input type="checkbox" id="cg-secrets">Include hidden notes and the narrator\'s records</label>'

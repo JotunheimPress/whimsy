@@ -87,8 +87,8 @@ class WorldsView:
         root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">where campaigns happen</div>'
                           '<h1 class="pt-h1">Your <em>worlds</em></h1>'
                           '<p class="pt-lead">A world is where stories happen: the Wizarding World, Amber. An era is one time in it, '
-                          'with its own cast and lore. Campaigns are played in an era and never change it. Each one picks '
-                          'its era in <a href="#/presets">Presets</a>.</p>'
+                          'with its own cast and lore. Campaigns are played in an era and never change it. See them '
+                          'on <a href="#/campaigns">Campaigns</a>.</p>'
                           '<div class="pt-form-actions pt-left"><button class="pt-btn primary" data-new="1">'
                           '<i class="mdi mdi-plus"></i>New era</button>'
                           '<button class="pt-btn" data-ai-world="1" title="The AI asks about the world, one question '
@@ -391,7 +391,7 @@ class WorldEditor:
             # narrative_engine keeps a world while it has scenarios (WHIMSY_SERVICES_PLAN.md D-10).
             names = ", ".join(left[:5]) + (f" and {len(left) - 5} more" if len(left) > 5 else "")
             await message.alert(f"{self.w.get('name')} still has {len(left)} campaign(s): {names}. "
-                                "Delete them first under Presets, then delete the era.",
+                                "Delete them first on Campaigns, then delete the era.",
                                 title="Delete era")
             return
         if not await message.confirm(f"Delete the {self._word()} {self.w.get('name')}?"

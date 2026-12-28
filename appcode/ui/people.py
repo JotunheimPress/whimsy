@@ -360,6 +360,8 @@ class PersonaEditor:
 
 
 class PresetsView:
+    only_relationships = False
+
     def __init__(self, app, arg: str = "") -> None:
         self.app = app
         self.root = None
@@ -402,8 +404,10 @@ class PresetsView:
     def render(self) -> None:
         names = {c["id"]: c["name"] for c in self.data.get("characters") or []}
         pnames = {p["id"]: p["name"] for p in self.data.get("personas") or []}
-        rows = []
+        rows, chats = [], self.only_relationships
         for p in self.data.get("presets") or []:
+            if chats and p.get("world_id"):
+                continue
             pair = " · ".join(x for x in (names.get(p.get("character_id")), pnames.get(p.get("persona_id"))) if x)
             rows.append(
                 f'<a class="pt-crow" href="#" data-edit="{esc(p["id"])}"><span class="pt-preset-ico"><i class="mdi mdi-tune-variant"></i></span>'
@@ -414,14 +418,17 @@ class PresetsView:
                 f'<span class="pt-crow-meta">affection {round(p.get("affection", 0))} · trust {round(p.get("trust", 0))}</span></a>')
         self.root.innerHTML = (
             '<div class="pt-page"><div class="pt-studio-head"><div><div class="pt-kicker">where stories start</div>'
-            '<h1 class="pt-h1">Relationship <em>presets</em></h1></div>'
+            f'<h1 class="pt-h1">{"Starting" if chats else "Relationship"} <em>{"relationships" if chats else "presets"}</em></h1></div>'
             '<div class="pt-studio-headbtns"><button class="pt-btn primary" data-new="1">'
-            '<i class="mdi mdi-plus"></i>New preset</button></div></div>'
-            '<p class="pt-lead">A preset with an era is a campaign, played from the Campaigns page. One without is a '
-            'starting relationship for a one-off chat scene, started from a character\'s profile → One-off scene… '
-            'It changes only that chat; the lasting relationship stays as it is.</p>'
+            f'<i class="mdi mdi-plus"></i>New {"relationship" if chats else "preset"}</button></div></div>'
+            '<p class="pt-lead">'
+            + ("How you and a character already stand when a one-off chat scene begins: old friends, rivals, strangers. "
+               "Start one from their profile → One-off scene… " if chats else
+               "A preset with an era is a campaign, played from the Campaigns page. One without is a starting "
+               "relationship for a one-off chat scene, started from a character's profile → One-off scene… ")
+            + 'It changes only that chat; the lasting relationship stays as it is.</p>'
             f'<div class="pt-chatlist">{"".join(rows)}</div>'
-            + ('' if rows else '<div class="pt-empty">No presets yet.</div>') + '</div>')
+            + ('' if rows else f'<div class="pt-empty">No {"starting relationships" if chats else "presets"} yet.</div>') + '</div>')
 
     def _on_click(self, ev) -> None:
         if closest(ev, "[data-new]"):
@@ -447,6 +454,12 @@ def _opening_row(o: dict) -> str:
             '<button class="pt-mbtn" data-rm-open="1" title="Remove"><i class="mdi mdi-close"></i></button></div>'
             f'<textarea rows="2" data-open-text="1" placeholder="Rain hammers the shutters of the inn…">'
             f'{esc(o.get("text") or "")}</textarea></div>')
+
+
+class RelationshipsView(PresetsView):
+    """Chats → Starting relationships: the presets without an era. Those with one are campaigns (CLEAR_START_PLAN.md S-2)."""
+
+    only_relationships = True
 
 
 class PresetEditor:

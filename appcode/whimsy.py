@@ -32,8 +32,10 @@ from ui.campaigns import CampaignsView
 from ui.chat import ChatView
 from ui.chats import ChatsView
 from ui.discover import DiscoverView
+from ui.menu import FOOT, HOME, MENU, href, part, tabs
 from ui.packs import PacksView
-from ui.people import PersonasView, PresetsView
+from ui.people import PersonasView, PresetsView, RelationshipsView
+from ui.play import PlayView
 from ui.portraits import PortraitStyleView
 from ui.model_note import detail as model_detail, status_down, status_label
 from ui.settings import HelpView, SettingsView
@@ -42,19 +44,9 @@ from ui.worlds import WorldsView
 
 APP_ENTRYPOINT = "Whimsy"
 
-TILES = [  # (route, label, icon): campaigns first, chat scenes a workflow of their own (phase 9c)
-    ("discover", "Cast", "mdi-account-group-outline"),   # the Cast screen, filtered by world (#90)
-    ("campaigns", "Campaigns", "mdi-sword-cross"),
-    ("packs", "Adventure packs", "mdi-package-variant"),            # ADVENTURE_PACKS_PLAN.md D-1
-    ("chats", "Chat scenes", "mdi-forum-outline"),
-    ("create", "Create", "mdi-plus"),
-    ("personas", "Personas", "mdi-account-outline"),
-    ("presets", "Presets", "mdi-tune-variant"),
-    ("portrait-style", "Portrait style", "mdi-palette-outline"),    # PORTRAIT_PARITY_PLAN.md S-4: npc_maker only
-    ("settings", "Settings", "mdi-cog-outline"),
-]
-NPC_MAKER_TILES = {"portrait-style"}   # shown only on a project on npc_maker (D-2)
 SCREENS = {
+    "play": PlayView,               # the home page (CLEAR_START_PLAN.md S-2)
+    "relationships": RelationshipsView,     # the presets without an era
     "discover": DiscoverView, "create": StudioView, "chats": ChatsView,
     "personas": PersonasView, "presets": PresetsView, "settings": SettingsView,
     "chat": ChatView,
@@ -64,9 +56,6 @@ SCREENS = {
     "create-ai": CreatorView,       # Create with AI (#62): the list, or #/create-ai/<id>
     "portrait-style": PortraitStyleView,   # #/portrait-style or #/portrait-style/<id> (PORTRAIT_PARITY_PLAN.md S-4)
 }
-# Routes that light up a tile other than their own name.
-TILE_OF = {"character": "discover", "help": "settings", "campaign": "campaigns", "worlds": "campaigns",
-           "create-ai": "create"}
 THEMES = [("bone", "Bone", "#f5f1e8"), ("ember", "Ember", "#e8a33d"), ("moss", "Moss", "#9ec978"),
           ("dusk", "Dusk", "#b79df0"), ("harbor", "Harbor", "#7fb4d8")]
 THEME_KEY = "whimsy.theme"     # the theme is this browser's own (WHIMSY_SERVICES_PLAN.md S-10)
@@ -143,23 +132,22 @@ class Whimsy(MainWindow):
         js.document.head.appendChild(link)
 
     def _skeleton(self) -> str:
-        tiles = "".join(
-            f'<a class="pt-tile" href="#/{r}" data-tile="{r}"{" hidden" if r in NPC_MAKER_TILES else ""}>'
-            f'<i class="mdi {i}"></i><span>{esc(label)}</span></a>'
-            for r, label, i in TILES)
+        def entries(rows) -> str:
+            return "".join(f'<a class="pt-tile" href="{href(r)}" data-tile="{r}"><i class="mdi {i}"></i>'
+                           f'<span>{esc(label)}</span></a>' for r, label, i in rows)
         swatches = "".join(
             f'<button class="pt-swatch" data-theme="{t}" title="{esc(label)}"><i style="background:{dot}"></i></button>'
             for t, label, dot in THEMES)
         return (
             '<div class="pt-app" id="pt-app">'
             '<aside class="pt-side" id="pt-side">'
-            '<a class="pt-brand" href="#/discover"><span class="pt-logo">W</span>'
+            '<a class="pt-brand" href="#/play"><span class="pt-logo">W</span>'
             '<span><b>Whimsy</b><small>stories you play</small></span></a>'
-            f'<nav class="pt-nav">{tiles}</nav>'
-            '<div class="pt-side-scroll">'
-            '<h4>Campaigns</h4><div id="pt-camps"></div>'
-            '<h4>Chat scenes</h4><div id="pt-recent"></div>'
+            f'<nav class="pt-nav" aria-label="Main">{entries(MENU)}</nav>'
+            '<div class="pt-side-scroll" id="pt-lately">'
+            '<div id="pt-camps"></div><div id="pt-recent"></div>'
             '</div>'
+            f'<nav class="pt-nav pt-nav-foot" aria-label="Settings and guide">{entries(FOOT)}</nav>'
             '<div class="pt-side-foot">'
             '<button class="pt-btn pt-persona-btn" id="pt-persona" title="Who you are in chats">'
             '<span id="pt-persona-ava"></span><span class="pt-pname" id="pt-persona-name">…</span>'
@@ -174,14 +162,12 @@ class Whimsy(MainWindow):
             '<main class="pt-main">'
             '<header class="pt-top">'
             '<button class="pt-ibtn pt-burger" id="pt-burger" title="Menu"><i class="mdi mdi-menu"></i></button>'
-            '<label class="pt-search"><i class="mdi mdi-magnify"></i>'
+            '<label class="pt-search" id="pt-search"><i class="mdi mdi-magnify"></i>'
             '<input id="pt-q" type="search" autocomplete="off" placeholder="Search the cast, tags…"></label>'
             '<span class="pt-spacer"></span>'
             '<span class="pt-status" id="pt-status" title="Backends">'
             '<span class="pt-dot" id="pt-dot-k"></span>'
             '<span class="pt-status-txt" id="pt-status-txt">checking…</span></span>'
-            '<a class="pt-btn primary" href="#/create"><i class="mdi mdi-plus"></i>'
-            '<span class="pt-create-txt">Create</span></a>'
             '</header>'
             '<div class="pt-view" id="pt-view"></div>'
             '</main>'
@@ -221,7 +207,7 @@ class Whimsy(MainWindow):
         raw = str(js.window.location.hash or "").lstrip("#").strip("/")
         name, _, arg = raw.partition("/")
         if name not in SCREENS:
-            name, arg = "discover", ""
+            name, arg = HOME, ""
         js.document.getElementById("pt-app").classList.remove("drawer")
         if (name, arg) == self.route and self.screen is not None:
             return
@@ -251,18 +237,26 @@ class Whimsy(MainWindow):
         view = by_id("pt-view")
         view.innerHTML = ""
         view.scrollTop = 0
+        self._render_tabs()
         host = js.document.createElement("div")
         view.appendChild(host)
         self.screen = SCREENS[name](self, arg)
         self.screen.mount(host)
         for el in js.document.querySelectorAll(".pt-tile"):
-            el.classList.toggle("on", attr(el, "data-tile") == TILE_OF.get(name, name))
+            el.classList.toggle("on", attr(el, "data-tile") == part(name))
+        by_id("pt-search").hidden = by_id("pt-lately").hidden = name == HOME      # home has both on it already
         self._mark_active_chat()
 
     # --- data ----------------------------------------------------------------------
     async def refresh(self) -> None:
-        r = await Shell().shell()
+        try:
+            r = await Shell().shell()
+        except Exception:  # noqa: BLE001 - offline, or the server is restarting: the call itself fails
+            js.console.warn("[whimsy] the server didn't answer")
+            r = {"ok": False, "error": "Whimsy's server didn't answer. Check your connection."}
         if failed(r, "load your library"):
+            if self.screen is not None and hasattr(self.screen, "on_shell_failed"):
+                self.screen.on_shell_failed((r or {}).get("error") or "Whimsy didn't answer.")
             return
         self.shell = r
         self._render_rail()
@@ -320,17 +314,13 @@ class Whimsy(MainWindow):
     # --- rail ----------------------------------------------------------------------
     def _render_rail(self) -> None:
         s = self.shell
-        for r in NPC_MAKER_TILES:
-            tile = js.document.querySelector(f'.pt-tile[data-tile="{r}"]')
-            if tile:
-                tile.hidden = not s.get("npc_maker")
+        self._render_tabs()
         camps = s.get("campaigns") or []
-        by_id("pt-camps").innerHTML = "".join(self._campaign_row(c) for c in camps[:5]) or (
-            '<div class="pt-empty-side">Nothing played yet — <a href="#/campaigns">start one</a>.</div>')
+        by_id("pt-camps").innerHTML = "<h4>Campaigns</h4>" + "".join(self._campaign_row(c) for c in camps[:5]) if camps else ""
         recent = s.get("recent") or []
-        by_id("pt-recent").innerHTML = "".join(self._chat_row(c) for c in recent[:8]) or (
-            '<div class="pt-empty-side">No chat scenes yet — pick someone from your Cast.</div>')
+        by_id("pt-recent").innerHTML = "<h4>Chats</h4>" + "".join(self._chat_row(c) for c in recent[:8]) if recent else ""
         p = s.get("persona") or {}
+        by_id("pt-persona").hidden = not s.get("personas")      # nobody to switch to yet
         by_id("pt-persona-ava").innerHTML = avatar_html(
             p.get("name", "?"), persona_url(p["id"]) if p.get("has_portrait") else "", 28)
         by_id("pt-persona-name").textContent = p.get("name") or "No persona"
@@ -342,6 +332,17 @@ class Whimsy(MainWindow):
             toast("Your account can't make its Whimsy project yet. Ask an admin to let it create projects "
                   "(Settings → People → can play). Whimsy tries again by itself.", "warning", 15000)
         self._mark_active_chat()
+
+    def _render_tabs(self) -> None:
+        """The tabs of the part of the menu this page is in, above it; none on a page that isn't a tab."""
+        old = by_id("pt-part")
+        if old:
+            old.remove()
+        row = tabs(self.route[0], bool((self.shell or {}).get("npc_maker")))
+        if row:
+            by_id("pt-view").insertAdjacentHTML("afterbegin", '<nav class="pt-part" id="pt-part" aria-label="Pages">' + "".join(
+                f'<a class="pt-pill{" on" if on else ""}" href="#/{r}"{" aria-current=page" if on else ""}>{esc(label)}</a>'
+                for r, label, on in row) + '</nav>')
 
     def _chat_row(self, c: dict) -> str:
         who = c["character"] + (f" · {c['persona']}" if c.get("persona") else "")
@@ -421,7 +422,7 @@ class Whimsy(MainWindow):
             return
         toast("Chat deleted.", "success")
         if self.route == ("chat", sid):
-            self.go("discover")
+            self.go("chats")
         await self.refresh()
 
     def _open_persona_menu(self, ev) -> None:
@@ -457,8 +458,8 @@ class Whimsy(MainWindow):
             self.screen.on_query(self.query)
 
     def _on_search_key(self, ev) -> None:
-        if ev.key == "Enter" and self.route[0] not in ("discover", "character"):
-            # The grid on Discover is what filters; from anywhere else, go there.
+        if ev.key == "Enter" and not hasattr(self.screen, "on_query"):
+            # Cast, Campaigns and Chats filter what they list; anywhere else, look in the cast.
             self.go("discover")
         elif ev.key == "Escape":
             by_id("pt-q").value = ""

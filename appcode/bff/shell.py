@@ -39,8 +39,9 @@ async def _chat_rows(cur) -> list:
 
 async def _recent_campaigns(cur, by_card: dict, by_persona: dict, limit: int = 6) -> tuple:
     """(campaigns still being played, newest first, for "Pick up where you left off": the place, the last
-    narration and a face (someone in the scene, else the player's); how many campaigns there are). From
-    narrative_engine (S-6): its list, then each shown campaign's view. Down or no project: none."""
+    narration, who plays and a face (someone in the scene, else the player's); every campaign's record). From
+    narrative_engine (S-6): its list, then each shown campaign's view. Down or no project: `([], None)`, so the
+    home page can tell that from having none."""
     import asyncio
 
     from services import campaign_view
@@ -54,7 +55,7 @@ async def _recent_campaigns(cur, by_card: dict, by_persona: dict, limit: int = 6
     except Exception as exc:  # noqa: BLE001 - narrative_engine's answer, else re-raised
         if ne_failure(exc) is None:
             raise
-        return [], 0
+        return [], None
     out = []
     for c, v in zip(live, views):
         if isinstance(v, BaseException):       # a campaign that can't be read shouldn't break the rail
@@ -71,8 +72,10 @@ async def _recent_campaigns(cur, by_card: dict, by_persona: dict, limit: int = 6
         out.append({"id": c["id"], "name": c.get("name", ""), "updated_at": c.get("updated_at", ""),
                     "place": v["state"].get("location", ""), "preview": campaign_view.preview(v.get("events")),
                     "card_id": face_card,
-                    "persona_id": persona.id if persona and persona.image and not face_card else ""})
-    return out, len(records)
+                    "persona_id": persona.id if persona and persona.image and not face_card else "",
+                    "persona": persona.name if persona else "", "player_id": persona.id if persona else "",
+                    "scenario_id": c.get("scenario_id") or "", "world_id": c.get("world_id") or ""})
+    return out, records
 
 
 async def _library(cur) -> dict:
@@ -137,14 +140,21 @@ class Shell:
             "updated_at": c.updated_at,
             "worlds": in_worlds.get(c.id, []), "scenarios": in_scenarios.get(c.id, []),
         } for c in sorted(cards, key=lambda c: c.name.lower())]
+        above = {w.id: w.name for w in lib["worlds"] if w.kind == "setting"}
         world_list = [{"id": w.id, "name": w.name,
+                       "where": ", ".join(x for x in (above.get(w.builds_on), w.name) if x),   # "Amber, After the war"
                        "scenarios": [{"id": sc.id, "name": sc.name}
                                      for sc in sorted(scenarios, key=lambda sc: sc.name.lower())
                                      if sc.world_id == w.id]} for w in worlds]
-        campaigns, campaign_count = await _recent_campaigns(cur, by_card, by_persona)
+        campaigns, records = await _recent_campaigns(cur, by_card, by_persona)
+        where = {w["id"]: w["where"] for w in world_list}
+        for c in campaigns:
+            c["where"] = where.get(c["world_id"], "")
         return {
             "campaigns": campaigns,
-            "campaign_count": campaign_count,
+            "campaign_count": len(records or []),
+            "campaigns_error": "Your stories can't be read just now." if records is None else "",
+            "played": sorted({c["scenario_id"] for c in records or [] if c.get("scenario_id")}),
             "ok": True,
             "me": {"username": cur.user.username, "role": cur.user.role},
             "project": bool(cur.project),        # D-16: no project until jp-auth lets the account make one

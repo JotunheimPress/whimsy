@@ -84,7 +84,7 @@ None.
 - Ticket: #20
 - Done 2026-12-28: `pytest` → 544 passed, 1 skipped, 1 failed before this too (test_the_routes_match_narrative_engines_spec: the narrative_engine folder next to this one is on another branch); each "world" left on a screen read by hand; Campaigns, Worlds, the editor and the wizard looked at in Chromium at 1280 and 390 px, no page errors
 
-### [ ] S-2: Whimsy opens on playing, with a four-part menu
+### [x] S-2: Whimsy opens on playing, with a four-part menu
 - Files: `appcode/ui/play.py` (new), `appcode/ui/play_rows.py` (new: what shows, with no browser imports), `appcode/whimsy.py`,
   `appcode/bff/shell.py`, `appcode/static/whimsy.css`, `tests/test_play.py` (new).
 - Interfaces: `#/play` is the home, and an empty address goes there. `play_rows.home(shell) -> "loading" | "error" | "first" |
@@ -100,6 +100,7 @@ None.
 - Check: `test_play` covers the four states; in Chromium at 1280 and 390 px every old address still opens and no home shows a card.
 - Needs: S-1
 - Ticket: #21
+- Done 2026-12-28: tests/test_play.py → 7 passed (the four states, the menu, every address); whole suite → 550 passed, 1 skipped, 1 failed (test_the_routes_match_narrative_engines_spec, which fails without this too: the sibling checkout is on another branch); Chromium at 1280 and 390 px: every old address opens, no page errors, no cards on the home page; with the server unreachable it says so and Try again works.
 
 ### [ ] S-3: Lantern Harbor can be played with one button
 - Files: `Containerfile` (copies `examples/worlds/lantern_harbor`), `services/ready_made.py` (new), `appcode/bff/campaigns.py`,
@@ -218,3 +219,9 @@ None.
 - **D-14: While you play, it is "this story", not "this playthrough".** The menu, the notes, the export and the wizard say story, and
   "playthrough" is left for a branch and for a campaign played more than once (D-2). An adventure pack still says "World": what it
   brings has its World's text put into it, and stands alone. (Claude)
+- **D-15: The Cast page lost its welcome banner and its "Pick up where you left off" row.** Home does both now, so on People they
+  only pushed the cast down. "Browse", "Surprise me" and the counts went with them. If someone misses one, it goes back on Cast. (Claude)
+- **D-16: The side menu lists recent campaigns and chats everywhere but on Play,** which shows the same ones, and shows neither
+  list nor the persona button while there is nothing in them. The search box is off Play for the same reason. (Claude)
+- **D-17: Each part's pages are tabs at its top:** Worlds, Campaigns and Import; Cast, Personas and Portrait style; Chats and
+  Starting relationships (`#/relationships`, new). `#/presets` still lists both kinds, and is in no menu. (Claude)

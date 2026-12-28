@@ -22,7 +22,8 @@ class ChatsView:
     def mount(self, root) -> None:
         self.root = root
         root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">one-on-one, apart from your campaigns</div>'
-                          '<h1 class="pt-h1">Your <em>chat scenes</em></h1>'
+                          '<div class="pt-studio-head"><h1 class="pt-h1">Your <em>chat scenes</em></h1><div class="pt-studio-headbtns">'
+                          '<a class="pt-btn primary" href="#/discover"><i class="mdi mdi-plus"></i>New chat</a></div></div>'
                           '<p class="pt-lead" id="cl-lead">Loading…</p><div class="pt-chatlist" id="cl-list"></div></div>')
         self.listeners.on(root, "click", self._on_click)
         spawn(self.load(), "chats")

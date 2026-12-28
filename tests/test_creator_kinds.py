@@ -360,7 +360,7 @@ def test_a_campaign_that_does_not_start_leaves_its_scenario_and_says_where(cur, 
     with pytest.raises(creator.CreatorError) as e:
         run(creator_kinds.CAMPAIGN.do_import(files, cur))
     assert str(e.value) == ("the story didn't start: player_id names no player character. Its campaign, Arrival, "
-                            "is in Presets to start it from")
+                            "is on the Campaigns page to start it from")
     assert [s_["name"] for s_ in narrative_engine.store("scenarios", cur.project).values()] == ["Arrival"]
 
 
@@ -408,7 +408,7 @@ def test_joining_the_world_failing_still_says_the_scenario_is_in_presets(cur, na
     _refuse(narrative_engine, "GET", f"/worlds/{world.id}")             # the members already in its cast: read only
     with pytest.raises(creator.CreatorError) as e:
         run(creator_kinds.CAMPAIGN.do_import(files, cur))
-    assert "Arrival, is in Presets" in str(e.value)
+    assert "Arrival, is on the Campaigns page" in str(e.value)
 
 
 def test_a_character_imported_again_after_a_failure_is_made_once(cur, narrative_engine):

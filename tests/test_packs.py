@@ -187,12 +187,13 @@ def test_a_later_copy_of_a_pack_says_so():
     assert t.imported_again(rows) == {"3"}
 
 
-def test_the_page_is_a_tile_after_campaigns_and_acts_once():
+def test_the_page_is_under_worlds_and_acts_once():
+    from ui import menu
     shell = (UI.parent / "whimsy.py").read_text()
-    assert shell.index('("campaigns", "Campaigns"') < shell.index('("packs", "Adventure packs", "mdi-package-variant")')
+    assert ("packs", "Import") in menu.TABS["worlds"]
     assert '"packs": PacksView' in shell
     page = (UI / "packs.py").read_text()
-    assert "made a pack yet. Open a campaign in Presets and choose Create" in page
+    assert "made a pack yet. Open a campaign on the Campaigns page and choose Create" in page
     assert "Nothing imported yet." in page and 'id="cp-adv-file"' in page
     assert "if self.busy:" in page and "self.busy = True" in page
     assert "await play_pack(self, row[\"world_id\"]" in page

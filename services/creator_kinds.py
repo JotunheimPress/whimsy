@@ -551,8 +551,8 @@ async def _import_campaign(files, cur) -> Dict[str, Any]:
         out = await _ne(ne.create_campaign({"world_id": ctx["world_id"], "player_id": ctx["persona_id"],
                                             "scenario_id": sid, "name": preset.name}))
     except creator.CreatorError as exc:
-        raise creator.CreatorError(f"the story didn't start: {exc}. Its campaign, {preset.name}, is in "
-                                   f"Presets to start it from") from exc
+        raise creator.CreatorError(f"the story didn't start: {exc}. Its campaign, {preset.name}, is on "
+                                   f"the Campaigns page to start it from") from exc
     cid = out["campaign"]["id"]
     try:
         if not await catalog.default_id(cur):

@@ -1,5 +1,5 @@
-"""Cast — the home screen (#90, was Discover): Ember's hero, a "pick up where you left
-off" rail, and the 3:4 portrait grid of your cast, filtered by **world** (All worlds · each
+"""Cast — People → Cast (#90, was Discover, and the home screen until CLEAR_START_PLAN.md S-2): the 3:4 portrait
+grid of your cast, filtered by **world** (All worlds · each
 world · No world), then by that world's scenarios, then by tag. Each card shows the worlds
 its member belongs to. Cast with no world shows under All worlds and under No world.
 
@@ -13,12 +13,10 @@ opens a profile directly.
 """
 from __future__ import annotations
 
-import random
-
 import js
 
 from bff.library import Library
-from ui.common import Listeners, ago, attr, closest, esc, failed, persona_url, portrait_url, spawn
+from ui.common import Listeners, attr, closest, esc, failed, portrait_url, spawn
 from ui.profile import ProfileModal
 
 
@@ -70,8 +68,7 @@ class DiscoverView:
         if self.open_id and self.app.shell:
             self.open_profile(self.open_id)
         if self.app.shell:
-            # Campaign turns don't refresh the shell the way chats do, so the "pick up where
-            # you left off" rail would show the campaign as it was when the page loaded.
+            # What the page read when it loaded may be old by now.
             spawn(self.app.refresh(), "shell")
 
     def unmount(self) -> None:
@@ -91,7 +88,6 @@ class DiscoverView:
     def render(self) -> None:
         shell = self.app.shell or {}
         chars = shell.get("characters") or []
-        recent = shell.get("recent") or []
         if not shell:
             self.root.innerHTML = '<div class="pt-page"><div class="pt-skel-hero"></div></div>'
             return
@@ -112,7 +108,6 @@ class DiscoverView:
                 '<div class="pt-hero-btns"><a class="pt-btn primary" href="#/create">'
                 '<i class="mdi mdi-plus"></i>Create one</a></div></section></div>')
             return
-        n_chats = sum(c.get("chats", 0) for c in chars)
         tags: dict[str, int] = {}
         for c in chars:
             for t in c.get("tags") or []:
@@ -123,68 +118,17 @@ class DiscoverView:
             for t in ["", *top_tags])
         self.root.innerHTML = (
             '<div class="pt-page">'
-            '<section class="pt-hero">'
-            '<div class="pt-kicker">campaigns · chat scenes · adventure packs</div>'
-            '<h1 class="pt-h1 big">Play a campaign. <em>Make the story yours.</em></h1>'
-            '<p class="pt-lead">Step into a world as your own character: a narrator runs the story, '
-            'and what each of the people in it knows stays theirs. '
-            'Or just talk with one of your cast in a chat scene.</p>'
-            '<div class="pt-hero-btns">'
-            '<a class="pt-btn primary" href="#/campaigns"><i class="mdi mdi-sword-cross"></i>Your campaigns</a>'
-            '<button class="pt-btn" data-act="browse"><i class="mdi mdi-cards-outline"></i>Browse your cast</button>'
-            '<a class="pt-btn" href="#/create"><i class="mdi mdi-plus"></i>Create one</a>'
-            '<button class="pt-btn" data-act="surprise"><i class="mdi mdi-shuffle-variant"></i>Surprise me</button>'
-            '</div>'
-            '<div class="pt-hero-stats">'
-            + "".join(f'<span><b>{n}</b> {word}{"" if n == 1 else "s"}</span>'
-                      for n, word in ((shell.get("campaign_count", 0), "campaign"), (len(chars), "cast member"),
-                                      (n_chats, "chat scene"), (len(shell.get("personas") or []), "persona")))
-            + '</div></section>'
-            + self._continue_rail(recent, shell.get("campaigns"))
-            + '<div class="pt-section-h" id="dc-cast"><h2>Cast</h2>'
-            f'<span id="dc-count"></span></div>'
+            '<div class="pt-studio-head"><h1 class="pt-h1">Your <em>cast</em></h1><div class="pt-studio-headbtns">'
+            '<a class="pt-btn primary" href="#/create"><i class="mdi mdi-plus"></i>New cast member</a>'
+            '<a class="pt-btn" href="#/create-ai"><i class="mdi mdi-creation"></i>Make one with AI</a></div></div>'
+            '<p class="pt-lead">The people Whimsy speaks for. Open one to read about them or start a chat. '
+            '<span id="dc-count"></span></p>'
             '<div class="pt-pills" id="dc-worlds"></div>'
             '<div class="pt-pills" id="dc-scenarios"></div>'
             f'<div class="pt-pills">{pills}</div>'
             '<div class="pt-grid" id="dc-grid"></div>'
             '</div>')
         self._render_grid()
-
-    def _continue_rail(self, recent: list, campaigns: list | None = None) -> str:
-        """The latest chat per character and the campaigns being played, newest first."""
-        seen, items = set(), []
-        for c in recent:
-            if c["character_id"] not in seen:
-                seen.add(c["character_id"])
-                items.append(("chat", c))
-        items += [("campaign", c) for c in campaigns or []]
-        items.sort(key=lambda kc: kc[1].get("updated_at") or "", reverse=True)
-        tiles = []
-        for kind, c in items[:6]:
-            if kind == "chat":
-                name, href = c["character"], f'#/chat/{c["id"]}'
-                url = portrait_url(c["character_id"]) if c.get("has_portrait") else ""
-                badge = ""
-            else:
-                name, href = c["name"], f'#/campaign/{c["id"]}'
-                url = (portrait_url(c["card_id"]) if c.get("card_id") else
-                       persona_url(c["persona_id"]) if c.get("persona_id") else "")
-                badge = '<span class="pt-rtile-kind"><i class="mdi mdi-sword-cross"></i>Campaign</span>'
-            art = (f'<img src="{esc(url)}" alt="" loading="lazy">' if url else
-                   f'<span class="pt-card-letter">{esc((name or "?")[:1].upper())}</span>')
-            line = " · ".join(x for x in (ago(c.get("updated_at", "")),
-                                          c.get("place") if kind == "campaign" else "",
-                                          c.get("preview") or "") if x)
-            tiles.append(
-                f'<a class="pt-rtile" href="{esc(href)}">'
-                f'<span class="pt-rtile-art">{art}</span>{badge}'
-                f'<span class="pt-rtile-txt"><b>{esc(name)}</b>'
-                f'<span>{esc(line)}</span></span>'
-                '<span class="pt-card-pill static">Continue →</span></a>')
-        if not tiles:
-            return ""
-        return ('<div class="pt-section-h"><h2>Pick up where you left off</h2></div>'
-                f'<div class="pt-rail">{"".join(tiles)}</div>')
 
     def _render_filters(self, worlds: list) -> None:
         """The world pills, and the chosen world's scenario pills."""
@@ -237,8 +181,8 @@ class DiscoverView:
         shown = [c for c in chars if match(c)]
         count = self.root.querySelector("#dc-count")
         if count:
-            count.textContent = (f"{len(shown)} of {len(chars)}" if len(shown) != len(chars)
-                                 else f"{len(chars)} cast member{'s' if len(chars) != 1 else ''}")
+            count.textContent = (f"{len(shown)} of {len(chars)} shown." if len(shown) != len(chars)
+                                 else f"{len(chars)} cast member{'s' if len(chars) != 1 else ''}.")
         grid.innerHTML = "".join(_card_html(c, names) for c in shown) or (
             '<div class="pt-empty" style="grid-column:1/-1">'
             '<div class="pt-empty-ico"><i class="mdi mdi-magnify"></i></div>'
@@ -270,18 +214,6 @@ class DiscoverView:
             for el in self.root.querySelectorAll(".pt-pill"):
                 el.classList.toggle("on", attr(el, "data-tag") == self.tag)
             self._render_grid()
-            return
-        act = closest(ev, "[data-act]")
-        if act:
-            which = attr(act, "data-act")
-            if which == "browse":
-                cast = self.root.querySelector("#dc-cast")
-                if cast:
-                    cast.scrollIntoView(js.JSON.parse('{"behavior":"smooth","block":"start"}'))
-            elif which == "surprise":
-                chars = (self.app.shell or {}).get("characters") or []
-                if chars:
-                    self.app.go(f"character/{random.choice(chars)['id']}")
             return
         card = closest(ev, "[data-open]")
         if card:
