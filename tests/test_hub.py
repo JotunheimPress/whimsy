@@ -254,6 +254,7 @@ def test_only_an_admin_shares_whatever_the_page_sends(engine, page, maker):
     no = {"ok": False, "error": ONLY_ADMINS}
     assert run(page.share_start("world", "w1")) == no and run(page.share_preview("world", "w1", SAID)) == no
     assert run(page.share("world", "w1", SAID, "x")) == no
+    assert run(page.share_start("style", "s1")) == run(page.share("style", "s1", SAID, "x")) == no
     assert engine.made == [] and not [q for q in maker.seen if q.method != "GET"]
     assert run(HubPage(_user={}).share("world", "w1", SAID, "x"))["signed_out"]
 
@@ -299,6 +300,28 @@ def test_the_form_starts_with_what_was_said_last(cur, narrative_engine, engine, 
     assert (r["kind"], r["last"]["version"], r["last"]["basis"]) == ("era", 2, "original")
     assert r["suggested"] == [INK] and r["styles"] == [{"id": INK, "name": "Ink"}]
     assert run(page.share_start("world", "c"))["last"] is None                  # a duplicate is an item of its own
+
+
+def test_a_style_of_ones_own_is_shared_from_npc_maker(engine, page, admin):
+    texts = [{"where": "name", "text": "Own"}, {"where": "style › medium", "text": "ink"}]
+    admin.answers["/portrait-templates"] = httpx.Response(200, json={"templates": [
+        {"id": "s1", "built_in": False, "template": {"name": "Own"}, "hub": {"published": {"id": INK, "version": 1, "of": "s1"}}},
+        {"id": "p", "built_in": True, "template": {"name": "Preset"}, "hub": None}]})
+    # As npc_maker answers: ids and dates among the texts, unmarked, and new each time.
+    admin.answers["/hub-item"] = lambda q: httpx.Response(200, json={"manifest": {"id": INK}, "size": 9, "texts": [
+        {"where": "about the item › published_at", "text": str(len(admin.seen))}, *texts]}) \
+        if q.url.params.get("preview") else httpx.Response(200, content=b"PK the style")
+    r = run(page.share_start("style", "s1"))
+    assert (r["kind"], r["name"], r["last"]["version"]) == ("style", "Own", 1)
+    assert not run(page.share_start("style", "p"))["ok"]
+    got = run(page.share_preview("style", "s1", SAID))
+    assert [t["text"] for t in got["texts"] if not t["id"]] == ["Own", "ink"] and got["left_out"] == got["missing"] == [] and not got["picture"]
+    assert run(page.share("style", "s1", SAID, "another"))["changed"]
+    assert not [q for q in admin.seen if q.method == "POST" and not q.url.params.get("preview")]
+    assert run(page.share("style", "s1", SAID, got["read"]))["ok"] and engine.made == []
+    made, sent = [q for q in admin.seen if q.method == "POST" and not q.url.params.get("preview")]
+    assert made.url.path.endswith("/portrait-templates/s1/hub-item") and sent.content == b"PK the style"
+    assert json.loads(made.content) == {"by": "Ann", "about": "Cold.", "basis": "fan work", "rating": "teen", "notes": ""}
 
 
 def test_what_a_portrait_is_drawn_from_is_read_first():

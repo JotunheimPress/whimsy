@@ -1,15 +1,16 @@
-"""The menu and the tabs under it, as plain data (CLEAR_START_PLAN.md S-2): four parts, then Settings and Guide.
+"""The menu and the tabs under it, as plain data (CLEAR_START_PLAN.md S-2): five parts, then Settings and Guide.
 Every address from before still opens its screen; this says which part of the menu it belongs to."""
 from __future__ import annotations
 
 HOME = "play"
 MENU = [("play", "Play", "mdi-play-circle-outline"), ("worlds", "Worlds", "mdi-earth"),
-        ("people", "People", "mdi-account-group-outline"), ("chats", "Chats", "mdi-forum-outline")]
+        ("people", "People", "mdi-account-group-outline"), ("chats", "Chats", "mdi-forum-outline"),
+        ("hub", "Hub", "mdi-bookshelf")]
 FOOT = [("settings", "Settings", "mdi-cog-outline"), ("help", "Guide", "mdi-book-open-variant-outline")]
 
 # The pages of a part, as the tabs at the top of each of them: (address, label).
 TABS = {
-    "worlds": [("worlds", "Worlds"), ("campaigns", "Campaigns"), ("packs", "Import"), ("hub", "Hub")],
+    "worlds": [("worlds", "Worlds"), ("campaigns", "Campaigns"), ("packs", "Import")],
     "people": [("discover", "Cast"), ("personas", "Personas"), ("portrait-style", "Portrait style")],
     "chats": [("chats", "Chats"), ("relationships", "Starting relationships")],
 }

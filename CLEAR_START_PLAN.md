@@ -261,6 +261,7 @@ None.
 - **D-24: Play's "New story" opens the guided setup for everyone.** Another story in a world they have is a link on its first step, to
   the wizard. "Build a world" on Worlds still starts the longer interview, which asks about places, groups and secrets too. (Claude)
 - **D-25: The Hub, which reached `master` meanwhile, is a tab under Worlds,** beside Import: both bring in what someone else made. It has
-  characters and portrait styles as well; if they are hard to find there, People can link to them. (Claude)
+  characters and portrait styles as well; if they are hard to find there, People can link to them. (Claude) Changed by D-27
 - **D-26: `smoke_web` runs in named parts** (`WHIMSY_SMOKE=pages,cast`), so they can go side by side. Without it, all run. Its adventure
   pack steps were rewritten: they still expected the button that left the Saves tab earlier. (Claude)
+- **D-27: The Hub has its own place in the menu,** after Chats, not a tab under Worlds. (user, 2026-12-28)
