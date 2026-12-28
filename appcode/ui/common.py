@@ -92,12 +92,30 @@ def _picture(address: str, version: str = "") -> str:
 
 def portrait_url(card_id: str, version: str = "") -> str:
     """`version` (the card's updated_at) where the screen has it; other screens use the last one seen."""
-    return _picture(f"/pmedia/card/{js.encodeURIComponent(card_id)}.png", version)
+    return _picture(f"/pmedia/card/{js.encodeURIComponent(card_id)}.webp", version)
 
 
 def persona_url(persona_id: str, version: str = "") -> str:
     """`version` only when its picture has just been changed: personas list no updated_at."""
-    return _picture(f"/pmedia/persona/{js.encodeURIComponent(persona_id)}.png", version)
+    return _picture(f"/pmedia/persona/{js.encodeURIComponent(persona_id)}.webp", version)
+
+
+def full_size(url: str) -> str:
+    """The full picture behind a screen's small one, for downloading."""
+    return url.replace(".webp", ".png", 1)
+
+
+def picture_name(name: str) -> str:
+    """A download's file name: the character's, without what a file system refuses."""
+    kept = "".join(" " if ch in '\\/:*?"<>|' or ord(ch) < 32 else ch for ch in name or "")
+    return (" ".join(kept.split()).strip(". ") or "portrait") + ".png"
+
+
+def download_html(name: str, url: str) -> str:
+    """The button beside a saved portrait that downloads it full size; hidden while there is none."""
+    href = f' href="{esc(full_size(url))}"' if url else " hidden"
+    return (f'<a class="pt-btn small" data-fullsize="1"{href} download="{esc(picture_name(name))}" '
+            'title="Save the original picture"><i class="mdi mdi-download"></i>Download full size</a>')
 
 
 def avatar_html(name: str, url: str = "", size: int = 38, cls: str = "") -> str:

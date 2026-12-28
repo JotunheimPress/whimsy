@@ -19,8 +19,8 @@ from pyodide.ffi import create_once_callable
 from wapyt import message
 
 from bff.people import People
-from ui.common import (Listeners, Modal, attr, avatar_html, beat_row, by_id, closest, esc, failed,
-                       lore_row, persona_url, person_row, read_beats, read_lore, read_people,
+from ui.common import (Listeners, Modal, attr, avatar_html, beat_row, by_id, closest, download_html, esc,
+                       failed, lore_row, persona_url, person_row, read_beats, read_lore, read_people,
                        spawn, toast)
 
 PRESET_SLIDERS = [
@@ -201,7 +201,8 @@ class PersonaEditor:
             '<div class="pt-portrait-row"><div id="pe-ava">' + avatar_html(self.p.get("name") or "?", url, 72) + '</div>'
             '<div class="pt-portrait-btns"><label class="pt-btn small"><i class="mdi mdi-image-plus"></i>Choose portrait'
             '<input type="file" id="pe-file" accept="image/*" hidden></label>'
-            f'<button class="pt-btn small ghost" data-rmimg="1"{"" if url else " hidden"}>Remove</button></div></div>'
+            f'<button class="pt-btn small ghost" data-rmimg="1"{"" if url else " hidden"}>Remove</button>'
+            + download_html(self.p.get("name") or "", url) + '</div></div>'
             '<h3 class="pt-sub">Who you are</h3>'
             f'<label>Name<input type="text" id="pe-name" value="{esc(self.p.get("name") or "")}" placeholder="What characters call you"></label>'
             f'<label>Role / title<input type="text" id="pe-title" value="{esc(self.p.get("title") or "")}" placeholder="Ship captain"></label>'

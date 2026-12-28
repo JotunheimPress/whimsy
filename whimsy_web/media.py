@@ -10,6 +10,9 @@ the caller's own files — the same isolation the old routes get from Whimsy's c
 
 Caching: the browser keeps a portrait and asks before each use (``whimsy_web/image_cache.py``); a strong
 ETag from the card's or persona's ``updated_at`` answers 304 while it is unchanged.
+
+Two forms (``whimsy_web/pictures.py``): ``.webp`` is the small picture every screen shows, ``.png`` the full one,
+for downloading.
 """
 from __future__ import annotations
 
@@ -17,6 +20,7 @@ import asyncio
 import base64
 import hashlib
 import re
+from typing import Literal
 
 import hmac
 
@@ -24,6 +28,7 @@ from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
 from whimsy_web.image_cache import keep
+from whimsy_web.pictures import small, without_notes
 
 router = APIRouter(prefix="/pmedia")
 
@@ -41,24 +46,20 @@ async def _ctx(request: Request):
     return cur
 
 
-def _png(request: Request, data_b64: str | None, etag: str) -> Response:
+async def _picture(request: Request, data_b64: str | None, version: str, form: str) -> Response:
+    """A stored portrait as `form`: "webp", the small one the screens show, or "png", the full one to download."""
     if not data_b64:
         raise HTTPException(status_code=404, detail="no image")
+    etag = f'"{hashlib.sha256(version.encode()).hexdigest()[:16]}-{form}"'
     headers = keep(request, etag)
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
     try:
-        body = base64.b64decode(data_b64)
+        raw = base64.b64decode(data_b64.split(",", 1)[-1])
     except ValueError:
         raise HTTPException(status_code=404, detail="unreadable image")
-    return Response(content=body, media_type="image/png", headers=headers)
-
-
-def _etag(path, extra: str = "") -> str:
-    try:
-        return f'"{path.stat().st_mtime_ns:x}{extra}"'
-    except OSError:
-        return '"0"'
+    body, kind = (await asyncio.to_thread(small, raw)) if form == "webp" else (without_notes(raw), "image/png")
+    return Response(content=body, media_type=kind, headers=headers)
 
 
 async def _card(cur, card_id: str):
@@ -80,20 +81,19 @@ async def _card(cur, card_id: str):
     return card
 
 
-@router.get("/card/{card_id}.png")
-async def card_portrait(card_id: str, request: Request):
+@router.get("/card/{card_id}.{form}")
+async def card_portrait(card_id: str, form: Literal["webp", "png"], request: Request):
     if not _ID.match(card_id):
         raise HTTPException(status_code=404, detail="no such card")
     card = await _card(await _ctx(request), card_id)
-    tag = hashlib.sha256(f"{card.id}:{card.updated_at}".encode()).hexdigest()[:16]
-    return _png(request, card.image, f'"{tag}"')
+    return await _picture(request, card.image, f"{card.id}:{card.updated_at}", form)
 
 
 @router.get("/portrait-candidates/{candidate_id}")
-async def portrait_candidate(candidate_id: str, request: Request):
+async def portrait_candidate(candidate_id: str, request: Request, size: str = ""):
     """A picture npc_maker drew, waiting to be chosen (NPC_MAKER_PLAN.md S-5, D-7): fetched with the player's
     token, since the browser holds none. Only the caller's project's candidates exist for them (npc_maker 404s
-    any other), and only a whole PNG, JPEG or WebP is passed on."""
+    any other), and only a whole PNG, JPEG or WebP is passed on. `?size=small` is the one the panel shows."""
     from services import npc_client
     from services.cards import NoProject
 
@@ -107,14 +107,17 @@ async def portrait_candidate(candidate_id: str, request: Request):
         raise HTTPException(status_code=409, detail=str(exc))
     except npc_client.NpcRefused as exc:
         raise HTTPException(status_code=404 if exc.status in (403, 404) else 400, detail="no such picture")
-    headers = {**keep(request, f'"{candidate_id}"'), "X-Content-Type-Options": "nosniff"}   # never redrawn
+    headers = {**keep(request, f'"{candidate_id}{"-small" if size == "small" else ""}"'), "X-Content-Type-Options": "nosniff"}   # never redrawn
     if request.headers.get("if-none-match") == headers["ETag"]:
         return Response(status_code=304, headers=headers)
+    if size == "small":
+        shrunk, as_kind = await asyncio.to_thread(small, data)
+        data, kind = (data, kind) if shrunk is data else (shrunk, as_kind)
     return Response(content=data, media_type=kind, headers=headers)
 
 
-@router.get("/persona/{persona_id}.png")
-async def persona_portrait(persona_id: str, request: Request):
+@router.get("/persona/{persona_id}.{form}")
+async def persona_portrait(persona_id: str, form: Literal["webp", "png"], request: Request):
     """The player character's portrait, from narrative_engine (S-5)."""
     from services import catalog
     from services.cards import NoProject
@@ -132,8 +135,7 @@ async def persona_portrait(persona_id: str, request: Request):
         raise HTTPException(status_code=400, detail=exc.detail or "refused")
     if d is None:
         raise HTTPException(status_code=404, detail="no such persona")
-    tag = hashlib.sha256(f"{d['id']}:{d.get('updated_at')}".encode()).hexdigest()[:16]
-    return _png(request, d.get("image"), f'"{tag}"')
+    return await _picture(request, d.get("image"), f"{d['id']}:{d.get('updated_at')}", form)
 
 
 @router.get("/card/{card_id}/export.png")
