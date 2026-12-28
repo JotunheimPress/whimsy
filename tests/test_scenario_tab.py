@@ -37,7 +37,7 @@ def test_a_kept_copy_shows_the_scenario_and_offers_another_campaign():
 
 def test_changed_deleted_and_no_copy_each_say_so():
     h = tab_html(answer(changed=True), CAMP)
-    assert "has changed since this campaign started" in h and 'href="#/presets/sc1"' in h
+    assert "has changed since this playthrough started" in h and 'href="#/presets/sc1"' in h
     h = tab_html(answer(deleted=True, current=None), CAMP)
     assert "has been deleted. This is what it started from." in h
     assert "#/campaigns/start/" not in h                                    # nothing to start from
@@ -56,8 +56,8 @@ def test_the_setup_shown_and_no_button_then():
 
 
 def test_a_branch_no_scenario_a_failure_and_loading():
-    assert "This campaign is a branch" in tab_html(answer(), {**CAMP, "branched_from": {"campaign_id": "c0"}})
-    assert "no scenario" in tab_html(answer(), {**CAMP, "scenario_id": ""})
+    assert "This playthrough is a branch" in tab_html(answer(), {**CAMP, "branched_from": {"campaign_id": "c0"}})
+    assert "with no campaign" in tab_html(answer(), {**CAMP, "scenario_id": ""})
     assert "This needs a newer narrative_engine." in tab_html({"ok": False, "error": "This needs a newer narrative_engine."},
                                                               CAMP)
     assert "pt-spin" in tab_html({}, CAMP)

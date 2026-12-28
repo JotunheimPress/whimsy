@@ -52,11 +52,11 @@ def test_what_cant_be_a_pack_says_why(cur, narrative_engine):  # noqa: F811
     assert run(packs.save(sc["id"], "  ")) == {"ok": False, "error": "give the pack a name", "field": "name"}
     assert not narrative_engine.calls("PUT", f"/scenarios/{sc['id']}/pack")             # not even asked
     plain = put(narrative_engine, "scenarios", cur.project, name="Loose")
-    assert run(packs.offer(plain["id"]))["error"] == "Pick a world to make this scenario an adventure pack."
+    assert run(packs.offer(plain["id"]))["error"] == "Pick a world to make this campaign an adventure pack."
     assert "needs a world" in run(packs.save(plain["id"], "X"))["error"]
     sc["player_id"] = "gone"
     assert run(packs.offer(sc["id"]))["persona"] is None
-    assert run(packs.save(sc["id"], "X", persona=True))["error"] == "this scenario has no persona to include"
+    assert run(packs.save(sc["id"], "X", persona=True))["error"] == "this campaign has no persona to include"
     assert run(packs.offer("nope"))["gone"]
     assert run(Packs(_user={}).list())["signed_out"]
 
@@ -138,7 +138,7 @@ def test_the_saves_tab_no_longer_shares_and_the_editor_makes_packs():
     campaign = (UI / "campaign.py").read_text()
     assert "data-adventure" not in campaign and "ShareDialog" not in campaign
     people = (UI / "people.py").read_text()
-    assert "Create adventure pack" in people and "Pick a world to make this scenario an adventure pack." in people
+    assert "Create adventure pack" in people and "Pick a world to make this campaign an adventure pack." in people
     assert "open_pack_dialog(self.p[\"id\"], self._pack_changed)" in people
     after = people.split("await Packs().list()", 1)[1].split("self.render()", 1)[0]
     assert "if self.root is None:" in after                     # left while the packs were loading: no render
@@ -172,7 +172,7 @@ def test_the_delete_dialog_says_what_goes_and_what_stays():
                                      "scenarios": [{"id": "s", "name": "Tides"}], "characters": chars,
                                      "personas": [{"id": "p", "name": "Wren"}]},
                           "keep": [{"kind": "character", "id": "k", "name": "Tom", "reason": "has chats"}]})
-    assert text.splitlines()[:6] == ["This deletes:", "• Campaigns: My run", "• World: Harbor", "• Scenarios: Tides",
+    assert text.splitlines()[:6] == ["This deletes:", "• Playthroughs: My run", "• World: Harbor", "• Campaigns: Tides",
                                      "• Characters: " + ", ".join(f"C{n}" for n in range(12)) + " and 3 more",
                                      "• Persona: Wren"]
     assert text.endswith("Kept, because they're in use:\n• Tom: has chats")
@@ -192,7 +192,7 @@ def test_the_page_is_a_tile_after_campaigns_and_acts_once():
     assert shell.index('("campaigns", "Campaigns"') < shell.index('("packs", "Adventure packs", "mdi-package-variant")')
     assert '"packs": PacksView' in shell
     page = (UI / "packs.py").read_text()
-    assert "made a pack yet. Open a scenario in Presets and choose Create" in page
+    assert "made a pack yet. Open a campaign in Presets and choose Create" in page
     assert "Nothing imported yet." in page and 'id="cp-adv-file"' in page
     assert "if self.busy:" in page and "self.busy = True" in page
     assert "await play_pack(self, row[\"world_id\"]" in page

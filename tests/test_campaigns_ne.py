@@ -181,7 +181,7 @@ def test_a_turn_says_who_it_is_to(harbor, narrative_engine):
     assert sent()["to"] == "all" and sent()["retake"] is True
     drain(b.turn(cid, "Well?"))
     assert "to" not in sent()
-    assert drain(b.turn(cid, "Well?", "", "", False, "gone")) == [{"error": "nobody in this campaign has that id"}]
+    assert drain(b.turn(cid, "Well?", "", "", False, "gone")) == [{"error": "nobody in this playthrough has that id"}]
 
 
 def test_write_for_me_streams_and_its_retry_drops_what_came_before(harbor, narrative_engine):
@@ -208,7 +208,7 @@ def test_the_cast_menu_sends_narrative_engines_names_and_gets_whimsys_back(harbo
     r = run(b.cast_change(cid, stranger, "promote", "side", "", "", True, "", None))
     assert body(narrative_engine.calls("POST", f"/campaigns/{cid}/cast/{stranger}")[0])["create_template"] is True
     assert r["card_id"] and r["card_id"] in narrative_engine.store("templates", cur.project)   # the new card
-    assert run(b.cast_change(cid, "nobody", "pin"))["error"] == "that character isn't in this campaign"
+    assert run(b.cast_change(cid, "nobody", "pin"))["error"] == "that character isn't in this playthrough"
 
 
 def test_the_drift_warning_is_settled_by_its_own_event(harbor, narrative_engine, cur):  # noqa: F811

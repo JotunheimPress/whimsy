@@ -81,10 +81,10 @@ class WorldsView:
 
     def mount(self, root) -> None:
         self.root = root
-        root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">settings for campaigns</div>'
+        root.innerHTML = ('<div class="pt-page"><div class="pt-kicker">where campaigns happen</div>'
                           '<h1 class="pt-h1">Your <em>worlds</em></h1>'
                           '<p class="pt-lead">Rules, narrator guidance, a cast and a lorebook. Campaigns are played in a world '
-                          'and never change it. Scenarios pick their world in <a href="#/presets">Presets</a>.</p>'
+                          'and never change it. Each one picks its world in <a href="#/presets">Presets</a>.</p>'
                           '<div class="pt-form-actions pt-left"><button class="pt-btn primary" data-new="1">'
                           '<i class="mdi mdi-plus"></i>New world</button>'
                           '<button class="pt-btn" data-ai-world="1" title="The AI asks about the world, one question '
@@ -188,14 +188,14 @@ class WorldEditor:
             '<label>Relationships<select id="we-mode">'
             f'<option value="qualitative"{" selected" if mode == "qualitative" else ""}>In words (notes)</option>'
             f'<option value="numeric"{" selected" if mode == "numeric" else ""}>With numbers too</option></select></label>'
-            '<h3 class="pt-sub">Cast <small>who belongs to this world; they start as side characters in its campaigns. Its scenarios say who is in each storyline.</small></h3>'
+            '<h3 class="pt-sub">Cast <small>who belongs to this world; they start as side characters in its playthroughs. Its campaigns say who is in each storyline.</small></h3>'
             f'<div class="pt-checks">{boxes or "<span class=pt-dim>Make cast members in Create first.</span>"}</div>'
             + ('' if new else '<button class="pt-btn small" data-ai-char="1" title="The AI asks about them, '
                               'knowing this world, and adds them to its cast"><i class="mdi mdi-creation"></i>'
                               'Add a cast member with AI</button>'
                               '<button class="pt-btn small" data-ai-camp="1" title="The AI asks how a story begins '
-                              'in this world, then starts the campaign"><i class="mdi mdi-sword-cross"></i>'
-                              'Start a campaign with AI</button>')
+                              'in this world, then starts it"><i class="mdi mdi-sword-cross"></i>'
+                              'New campaign with AI</button>')
             + '<h3 class="pt-sub">Lorebook <small>facts, each with who may know it</small></h3>'
             f'<p class="pt-dim pt-open-tip">{VIS_HELP}</p>'
             f'<div class="pt-rep" id="we-lore">{"".join(world_lore_row(e, i, chars) for i, e in enumerate(self.lore))}</div>'
@@ -229,7 +229,7 @@ class WorldEditor:
             from ui.creator import start_ai
             self.modal.close()
             self.view.editor = None
-            spawn(start_ai(self.view.app, "campaign", self.w["id"]), "start a campaign with AI")
+            spawn(start_ai(self.view.app, "campaign", self.w["id"]), "new campaign with AI")
             return
         if closest(ev, "[data-ai-char]"):
             ev.preventDefault()
@@ -275,7 +275,7 @@ class WorldEditor:
                                 "Delete them first under Presets, then delete the world.",
                                 title="Delete world")
             return
-        if not await message.confirm(f"Delete the world {self.w.get('name')}? Campaigns in it can no longer "
+        if not await message.confirm(f"Delete the world {self.w.get('name')}? Playthroughs in it can no longer "
                                      "be played.", title="Delete world", ok_text="Delete", danger=True):
             return
         r = await Campaigns().delete_world(self.w["id"])

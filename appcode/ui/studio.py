@@ -268,7 +268,7 @@ class StudioView:
                                "Description and personality together: under 500 words is best; "
                                "put extra detail in the Lorebook."))
             + self._area("Personality", "personality", c.get("personality"), 2, ph="warm, observant, dry humour")
-            + self._area("Scenario", "scenario", c.get("scenario"), 2, "The current situation or setting.")
+            + self._area("Situation", "scenario", c.get("scenario"), 2, "The current situation or setting.")
             + self._area("Example dialogue", "mes_example", c.get("mes_example"), 4,
                          "Often the best way to shape how {{char}} speaks: a few short exchanges in "
                          "their voice. &lt;START&gt; blocks, as in SillyTavern.",

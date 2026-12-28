@@ -173,6 +173,11 @@ html, body { background: var(--bg); color: var(--txt); overflow: clip; height: 1
 .pt-section-h { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 12px; }
 .pt-section-h h2 { margin: 0; font-size: 19px; font-weight: 800; padding-left: 10px; border-left: 4px solid var(--acc); }
 .pt-section-h span { color: var(--mut); font-size: 13px; }
+@media (min-width: 761px) { .pt-form-actions.pt-wrap { flex-wrap: wrap; overflow: visible; } }
+.pt-camp-group .pt-section-h { flex-wrap: wrap; }
+.pt-camp-group .pt-section-h a { color: inherit; text-decoration: none; }
+.pt-camp-group .pt-section-h a:hover { text-decoration: underline; }
+.pt-camp-group .pt-section-h .pt-btn { margin-left: auto; }
 
 /* ---- mobile: off-canvas rail --------------------------------------------- */
 .pt-veil { display: none; }

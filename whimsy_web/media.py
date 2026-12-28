@@ -262,7 +262,7 @@ def library_summary(report: dict) -> str:
     text = f"Added {added}." if added else "Nothing new to add."
     left = int((report.get("left_out") or {}).get("campaigns") or 0)
     if left:
-        text += f" {left} campaign{'s' if left != 1 else ''} in the file {'were' if left != 1 else 'was'} left out."
+        text += f" {left} playthrough{'s' if left != 1 else ''} in the file {'were' if left != 1 else 'was'} left out."
     return text
 
 
@@ -349,7 +349,7 @@ async def adventure_export(request: Request):
     except (ValueError, AttributeError):
         raise HTTPException(status_code=400, detail="unreadable request")
     if not _ID.match(scenario_id):
-        raise HTTPException(status_code=404, detail="scenario not found")
+        raise HTTPException(status_code=404, detail="campaign not found")
     data = await _ne(cur, "export_adventure", scenario_id)
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as zf:

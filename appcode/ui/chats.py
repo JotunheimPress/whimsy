@@ -58,7 +58,7 @@ class ChatsView:
         for c in shown:
             url = portrait_url(c["character_id"]) if c.get("has_portrait") else ""
             who = c["character"] + (f" · {c['persona']}" if c.get("persona") else "")
-            badge = '<span class="pt-tag">scenario</span>' if c.get("scenario") else ""
+            badge = '<span class="pt-tag">one-off</span>' if c.get("scenario") else ""
             sure = self.sure == c["id"]
             rows.append(
                 f'<a class="pt-crow" href="#/chat/{esc(c["id"])}">'

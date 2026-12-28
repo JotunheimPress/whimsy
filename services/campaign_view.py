@@ -64,7 +64,8 @@ def turn_event(event: str, data: Any) -> Optional[Dict[str, Any]]:
     if event == "retry":
         return {"retry": True}
     if event == "error":
-        return {"error": str(data.get("error") or data.get("detail") or "the story engine stopped")}
+        from services.ne_client import screen_words
+        return {"error": screen_words(str(data.get("error") or data.get("detail") or "the story engine stopped"))}
     if event == "done":
         return {**data, "done": True, **({"cast": cast(data["cast"])} if "cast" in data else {})}
     if event == "update":

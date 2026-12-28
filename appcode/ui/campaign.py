@@ -86,7 +86,7 @@ from ui.common import (Listeners, Modal, attr, avatar_html, by_id, closest, down
                        persona_url, portrait_url, spawn, toast)
 
 TABS = [("cast", "Cast", "mdi-account-group-outline"), ("scene", "Scene", "mdi-map-marker-outline"),
-        ("scenario", "Scenario", "mdi-book-open-page-variant-outline"),
+        ("scenario", "Campaign", "mdi-book-open-page-variant-outline"),
         ("story", "Story", "mdi-map-marker-path"),
         ("saves", "Saves", "mdi-content-save-outline"), ("debug", "Debug", "mdi-bug-outline")]
 TIERS = [("core", "Core"), ("side", "Side characters"), ("associate", "Associates"), ("ephemeral", "Met in passing")]
@@ -127,7 +127,7 @@ class CampaignView:
         self.listeners.on(root, "click", self._on_click)
         self.listeners.on(root, "change", self._on_change)
         self.listeners.on(root, "input", self._on_input)
-        spawn(self.load(), "open campaign")
+        spawn(self.load(), "open playthrough")
 
     def unmount(self) -> None:
         self.listeners.clear()
@@ -140,12 +140,12 @@ class CampaignView:
             return
         if not isinstance(r, dict) or not r.get("ok"):
             if isinstance(r, dict) and r.get("signed_out"):
-                failed(r, "open the campaign")
+                failed(r, "open the playthrough")
                 return
             self.root.innerHTML = (
                 '<div class="pt-page"><div class="pt-empty"><div class="pt-empty-ico">'
                 '<i class="mdi mdi-sword-cross"></i></div>'
-                f'{esc((r or {}).get("error") or "Could not open that campaign.")}'
+                f'{esc((r or {}).get("error") or "Could not open that playthrough.")}'
                 '<div><a class="pt-btn" href="#/campaigns">Back to campaigns</a></div></div></div>')
             return
         typed = str(by_id("cg-input").value) if (keep_input and by_id("cg-input")) else ""
@@ -448,7 +448,7 @@ class CampaignView:
         inp.value = ""
         self._grow()
         action, note = (("", text) if mode else (text, ""))
-        self.task = spawn(self._stream(action, mode, note, to="" if mode else self._to()), "campaign turn")
+        self.task = spawn(self._stream(action, mode, note, to="" if mode else self._to()), "playthrough turn")
 
     # --- the helper bar (phase 9b) ---------------------------------------------------
     def _typed(self) -> str:
@@ -774,7 +774,7 @@ class CampaignView:
         if req != self.scen_req or self.root is None:
             return
         if isinstance(r, dict) and r.get("signed_out"):
-            failed(r, "read the scenario")
+            failed(r, "read the campaign")
             r = {"ok": False, "error": "You're signed out."}
         self.scen = r if isinstance(r, dict) else {"ok": False}
         if self.tab == "scenario":
@@ -903,15 +903,15 @@ class CampaignView:
                 'placeholder="Before the vault"></label>'
                 '<button class="pt-btn primary" data-pin="1"><i class="mdi mdi-pin-outline"></i>Keep this point</button></div>'
                 '<p class="pt-dim">Every turn is kept for a while; named points are kept for good. Going back keeps '
-                'what came after in the record, out of the story. A branch is a new campaign from that point.</p>'
+                'what came after in the record, out of the story. A branch is a new playthrough from that point.</p>'
                 + "".join(rows)
                 + '<h3 class="pt-sub">Share</h3>'
-                '<p class="pt-dim">To share this story\'s start with others, make its scenario an adventure pack: '
-                'Presets → the scenario → Create adventure pack.</p>'
+                '<p class="pt-dim">To share this story\'s start with others, make its campaign an adventure pack: '
+                'Presets → the campaign → Create adventure pack.</p>'
                 '<h3 class="pt-sub">Export</h3>'
                 '<p class="pt-dim">The cast, how they stand, what you know and the story, as a file other apps can read.</p>'
                 '<label class="pt-check"><input type="checkbox" id="cg-secrets">Include hidden notes and the narrator\'s records</label>'
-                '<button class="pt-btn" data-export="1"><i class="mdi mdi-download"></i>Export the campaign</button>')
+                '<button class="pt-btn" data-export="1"><i class="mdi mdi-download"></i>Export the playthrough</button>')
 
     def _debug_html(self) -> str:
         d = self.debug
@@ -1065,7 +1065,7 @@ class CampaignView:
         elif closest(ev, "[data-pin]"):
             spawn(self._pin(), "pin")
         elif closest(ev, "[data-export]"):
-            spawn(self._export(), "export campaign")
+            spawn(self._export(), "export playthrough")
         elif closest(ev, "[data-redebug]"):
             self.debug = {}
             self._render_side()
@@ -1113,7 +1113,7 @@ class CampaignView:
             items += [MenuItem(id="link", label="Link a library card…", icon="mdi-card-account-details-outline"),
                       MenuItem(id="rename", label="Rename…", icon="mdi-rename-outline"),
                       MenuItem(id="merge", label="Merge into…", icon="mdi-call-merge"),
-                      MenuItem(id="notes", label="Campaign notes…", icon="mdi-note-edit-outline"),
+                      MenuItem(id="notes", label="Playthrough notes…", icon="mdi-note-edit-outline"),
                       MenuItem(id="relation", label="How they stand with you…", icon="mdi-heart-outline"),
                       MenuItem(separator=True),
                       MenuItem(id="archive", label="Archive", icon="mdi-archive-outline", danger=True)]
@@ -1185,8 +1185,8 @@ class CampaignView:
             if v is not None and sug and v.strip() == now.strip():
                 v = now                                   # kept theirs; the suggestion stays offered
         else:
-            v = await message.prompt(f"Notes about {m['display_name']} for this campaign only (the narrator sees them):",
-                                     title="Campaign notes", value=m.get("notes") or "")
+            v = await message.prompt(f"Notes about {m['display_name']} for this playthrough only (the narrator sees them):",
+                                     title="Playthrough notes", value=m.get("notes") or "")
         if v is None:
             return
         await self._change(mid, kind, text=v)
@@ -1213,7 +1213,7 @@ class CampaignView:
     async def _export(self) -> None:
         box = by_id("cg-secrets")
         r = await Campaigns().export_campaign(self.cid, bool(box and box.checked))
-        if failed(r, "export the campaign"):
+        if failed(r, "export the playthrough"):
             return
         download_json(r["name"], r["file"], "campaign")
 
@@ -1240,14 +1240,14 @@ class CampaignView:
         await self.load(keep_input=False)
 
     async def _branch(self, rev: int) -> None:
-        name = await message.prompt("A name for the new campaign:", title="Branch",
+        name = await message.prompt("A name for the new playthrough:", title="Branch",
                                     value=f'{self.data["campaign"]["name"]} (branch)')
         if name is None:
             return
         r = await Campaigns().branch(self.cid, rev, name)
-        if failed(r, "branch the campaign"):
+        if failed(r, "branch the playthrough"):
             return
-        toast("New campaign started from that point.", "success")
+        toast("New playthrough started from that point.", "success")
         spawn(self.app.refresh(), "shell")
         self.app.go(f"campaign/{r['id']}")
 
@@ -1265,7 +1265,7 @@ class CardPicker:
         self.modal = Modal(
             f'<div class="pt-form pt-pad"><h2>{esc(m.get("display_name"))}: {what}</h2>'
             '<p class="pt-dim">A side character has a library card. Link one you have, or make a new card from '
-            'what the campaign knows about them; you can fill it in later in Create.</p>'
+            'what the playthrough knows about them; you can fill it in later in Create.</p>'
             f'<label>Library card<select id="cpk-card"><option value="">Choose a card…</option>{opts}</select></label>'
             '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
             + ('' if m.get("card_id") else '<button class="pt-btn" data-make="1"><i class="mdi mdi-card-plus-outline"></i>Make a new card</button>')

@@ -34,22 +34,22 @@ class PackDialog:
         self.modal = Modal(
             '<div class="pt-form pt-pad"><h2>Adventure pack</h2>'
             f'<p class="pt-dim">{esc(sc["name"])}, in {esc(offer["world"])}</p>'
-            '<p>Share this scenario and its world as a pack anyone can import and play from the start. Each export '
-            'is made from the scenario as it is then.</p>'
+            '<p>Share this campaign and its world as a pack anyone can import and play from the start. Each export '
+            'is made from the campaign as it is then.</p>'
             f'<label>Name<input type="text" id="pk-name" maxlength="80" value="{esc(pack.get("name") or sc["name"])}"></label>'
             '<label>About it<textarea id="pk-about" rows="2" maxlength="600" '
             f'placeholder="Optional: a line or two about the adventure">{esc(pack.get("about") or "")}</textarea></label>'
             + ('<h3 class="pt-sub">Persona</h3>'
                f'<label class="pt-check plain"><input type="checkbox" id="pk-persona"{" checked" if pack.get("persona", True) else ""}>'
-               f'Include the scenario\'s persona, {esc(p["name"])}</label>'
+               f'Include the campaign\'s persona, {esc(p["name"])}</label>'
                '<p class="pt-dim" id="pk-persona-note" hidden>Without it, whoever imports the pack names who they '
-               'play before their campaign starts.</p>'
+               'play before their playthrough starts.</p>'
                + (f'<label class="pt-check plain"><input type="checkbox" id="pk-secrets"{" checked" if pack.get("persona_secrets") else ""}>'
                   f'and their {_n(int(p["secrets"]), "secret")}</label>' if p["secrets"] else "") if p else
                ('<p class="pt-dim">Its persona was deleted: save to share it without one, or pick another '
-                'persona for the scenario first.</p>' if gone else ""))
+                'persona for the campaign first.</p>' if gone else ""))
             + '<p class="pt-dim">Anyone with the file can read the world\'s secrets. Your account, settings, chats and '
-            'campaigns are never in it.</p>'
+            'playthroughs are never in it.</p>'
             '<div class="pt-form-actions"><span class="pt-dim" id="pk-status"></span>'
             '<button class="pt-btn danger ghost" data-unmark="1" hidden>Unmark</button><span class="pt-flex"></span>'
             '<button class="pt-btn ghost" data-close="1">Cancel</button>'
@@ -127,7 +127,7 @@ class PackDialog:
     async def _unmark(self) -> None:
         from bff.packs import Packs
         name = (self.offer.get("pack") or {}).get("name") or self.offer["scenario"]["name"]
-        if not await message.confirm(f"{name} stops being an adventure pack. The scenario stays as it is, and "
+        if not await message.confirm(f"{name} stops being an adventure pack. The campaign stays as it is, and "
                                      "packs already shared keep working.", title="Unmark the pack", ok_text="Unmark"):
             return
         r = await Packs().unmark(self.offer["scenario"]["id"])
@@ -195,7 +195,7 @@ async def import_adventure(view, inp) -> None:
         d = r["pack"]
         shown = [c for c in d["characters"] if c][:20]
         more = len(d["characters"]) - len(shown)
-        text = (f'World: {d["world"]}' + (f'\nScenario: {d["scenario"]}' if d["scenario"] else "")
+        text = (f'World: {d["world"]}' + (f'\nCampaign: {d["scenario"]}' if d["scenario"] else "")
                 + f'\n{_n(len(d["characters"]), "character")}: {", ".join(shown)}' + (f" and {more} more" if more else "")
                 + f'\n{_n(int(d["lore"]), "world note")}'
                 + (f'\nYou play: {d["persona"]}' if d["persona"] else "\nNo persona in it: you choose who you play next.")
@@ -231,11 +231,11 @@ async def play_pack(view, world_id: str, scenario_id: str, player_id: str, name:
     if player_id:
         started = await Campaigns().create(world_id, player_id, scenario_id or "")
         if started.get("ok"):
-            toast(f"{name} added. Your campaign has begun." if added else f"{name}: your campaign has begun.", "success")
+            toast(f"{name} added. Your playthrough has begun." if added else f"{name}: your playthrough has begun.", "success")
             spawn(view.app.refresh(), "shell")
             view.app.go(f'campaign/{started["id"]}')
             return
-        toast(f'{name}{" added, but" if added else ":"} the campaign didn\'t start: '
+        toast(f'{name}{" added, but" if added else ":"} the playthrough didn\'t start: '
               f'{started.get("error") or "unknown error"}', "error", 10000)
     elif added:
         toast(f"{name} added.", "success")

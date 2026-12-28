@@ -86,6 +86,7 @@ class Campaigns:
             camps.append({"id": c["id"], "name": c.get("name", ""), "status": c.get("status", "active"),
                           "updated_at": c.get("updated_at", ""),
                           "world": worlds[c["world_id"]].name if c.get("world_id") in worlds else "(world deleted)",
+                          "scenario_id": c.get("scenario_id") or "",
                           "scenario": scen_names.get(c.get("scenario_id") or "", ""),     # D-3: from the live catalog
                           "persona": persona_names.get(c.get("player_id") or "", ""),
                           "place": st.get("location", ""), "date": st.get("date", ""),
@@ -94,7 +95,7 @@ class Campaigns:
         return {"ok": True, "campaigns": camps, "storyteller": await campaign_view.has_storyteller(cur),
                 "worlds": [{"id": w.id, "name": w.name, "cast": len(w.cast), "lore": len(w.lore)}
                            for w in sorted(worlds.values(), key=lambda w: w.name.lower())],
-                "scenarios": [{"id": s.id, "name": s.name, "world_id": s.world_id,
+                "scenarios": [{"id": s.id, "name": s.name, "world_id": s.world_id, "world": worlds[s.world_id].name,
                                "description": s.description, "persona_id": s.persona_id}
                               for s in sorted(scenarios, key=lambda s: s.name.lower())],
                 "personas": [{"id": p.id, "name": p.name, "default": p.is_default} for p in personas]}
@@ -142,13 +143,13 @@ class Campaigns:
             try:
                 failed = _failed(exc)
             except Exception:  # noqa: BLE001 - not narrative_engine's answer: still say which persona was made
-                failed = {"ok": False, "error": "the campaign didn't start"}
+                failed = {"ok": False, "error": "the playthrough didn't start"}
             return {**failed, "persona": made}
         try:
             if not await catalog.default_id(cur):
                 await catalog.set_default(cur, persona_id)
         except Exception:  # noqa: BLE001 - the campaign stands; only the "in use" mark is missing
-            log.warning("campaign %s started, but its persona wasn't marked in use", r["campaign"]["id"], exc_info=True)
+            log.warning("playthrough %s started, but its persona wasn't marked in use", r["campaign"]["id"], exc_info=True)
         out = {"ok": True, "id": r["campaign"]["id"]}
         if story:                                      # the campaign stands without it: only said (STORY_CIRCLE_PLAN.md S-1)
             try:
@@ -156,7 +157,7 @@ class Campaigns:
                     out["id"], {"story": "hidden", "story_want": (story_want or "").strip()[:300]})
                 on = opts.get("story") == "hidden"     # an older narrative_engine leaves out what it doesn't know
             except Exception:  # noqa: BLE001
-                log.warning("campaign %s started, but its storyteller wasn't turned on", out["id"], exc_info=True)
+                log.warning("playthrough %s started, but its storyteller wasn't turned on", out["id"], exc_info=True)
                 on = False
             if not on:
                 out["story_off"] = True
@@ -201,7 +202,7 @@ class Campaigns:
             except Exception as exc:  # noqa: BLE001
                 return _failed(exc)
             if not live:
-                return {"ok": False, "error": "Could not read the scenario."}
+                return {"ok": False, "error": "Could not read the campaign."}
         names = dict((started or {}).get("names") or {})
         try:
             names = {**{c.id: c.name for c in await cards.every(cur)}, **names}

@@ -173,7 +173,7 @@ def test_a_refusal_sent_as_a_stream_is_read_before_it_is_judged(seen):
     seen["answer"] = lambda req: sse_response(body.encode()[:20], body.encode()[20:], status=400)
     with pytest.raises(Refused) as e:
         run(collect(NE("p1").write_for_me("c1", {})))
-    assert e.value.detail == "a campaign is being played"
+    assert e.value.detail == "a playthrough is being played"
 
 
 def test_data_that_isnt_json_comes_as_text(seen):
@@ -220,7 +220,7 @@ def test_a_problem_answer_is_refused_with_its_status_code_and_words(seen):
     with pytest.raises(Refused) as e:
         run(NE("p1").delete_template("t1"))
     assert (e.value.status, e.value.code, e.value.detail, str(e.value)) == (
-        409, "in-use", "Mara is in 2 campaigns", "Mara is in 2 campaigns")
+        409, "in-use", "Mara is in 2 playthroughs", "Mara is in 2 playthroughs")
     assert (seen["requests"][0].method, seen["requests"][0].url.path) == ("DELETE", "/api/v1/projects/p1/templates/t1")
 
 

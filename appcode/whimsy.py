@@ -157,7 +157,7 @@ class Whimsy(MainWindow):
             '<span><b>Whimsy</b><small>stories you play</small></span></a>'
             f'<nav class="pt-nav">{tiles}</nav>'
             '<div class="pt-side-scroll">'
-            '<h4>Campaigns</h4><div id="pt-camps"></div>'
+            '<h4>Playthroughs</h4><div id="pt-camps"></div>'
             '<h4>Chat scenes</h4><div id="pt-recent"></div>'
             '</div>'
             '<div class="pt-side-foot">'
@@ -326,7 +326,7 @@ class Whimsy(MainWindow):
                 tile.hidden = not s.get("npc_maker")
         camps = s.get("campaigns") or []
         by_id("pt-camps").innerHTML = "".join(self._campaign_row(c) for c in camps[:5]) or (
-            '<div class="pt-empty-side">No campaigns yet — <a href="#/campaigns">start one</a>.</div>')
+            '<div class="pt-empty-side">No playthroughs yet — <a href="#/campaigns">start one</a>.</div>')
         recent = s.get("recent") or []
         by_id("pt-recent").innerHTML = "".join(self._chat_row(c) for c in recent[:8]) or (
             '<div class="pt-empty-side">No chat scenes yet — pick someone from your Cast.</div>')

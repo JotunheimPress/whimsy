@@ -17,7 +17,7 @@ def _switch(options: dict) -> str:
     on = options.get("story") == "hidden"
     return ('<h3 class="pt-sub">The storyteller</h3>'
             '<label class="pt-check"><input type="checkbox" id="cg-story-on"' + (" checked" if on else "") + '>'
-            'Let a storyteller shape this campaign</label>'
+            'Let a storyteller shape this playthrough</label>'
             '<p class="pt-dim">It gives the story a direction around your character and never says where it is going. '
             'What you do is always yours.</p>'
             '<div class="pt-form"><label>What does your character want?'

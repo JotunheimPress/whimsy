@@ -30,7 +30,7 @@ None.
 
 ## Steps
 
-### [ ] S-1: the screens say campaign and playthrough
+### [x] S-1: the screens say campaign and playthrough
 - Files: `appcode/ui/*.py`, `appcode/whimsy.py`, messages in `appcode/bff/*.py`, `whimsy_web/assets/help.html`,
   `README.md`, `CLAUDE.md`, `tests/test_words.py` (new).
 - Values: "Campaigns" in the rail opens stories with their playthroughs under them. The buttons are "Start a
@@ -39,6 +39,7 @@ None.
   at in a browser, on a phone's width too.
 - Needs: nothing.
 - Ticket: #8
+- Done 2026-12-28: `tests/test_words.py` → 4 passed; whole suite → 510 passed, 1 skipped, 1 failed (the route list, until S-4 and S-5 use narrative_engine's new routes); 26 pictures of the screens taken in a browser, four of them phone-sized, with no "scenario" on any page and no console errors.
 
 ### [ ] S-2: a world can be a setting, or build on one
 - Files: `appcode/ui/worlds.py`, `appcode/bff/campaigns.py`, `services/catalog.py`, `models/schema.py`,
@@ -97,3 +98,10 @@ None.
 - MythWarden's screens (narrative_engine's plan, Q-1).
 
 ## Decided while building
+
+- **D-5: A chat started from a preset is a "one-off scene",** not a campaign: it has no world or story to replay. On a
+  character's card the field called scenario is "Situation". Cost if wrong: two labels. (S-1)
+- **D-6: What narrative_engine says is put in these words where Whimsy reads it** (`ne_client.screen_words`), since its
+  refusals say "scenario" and "campaign". Only lower-case words change, so a title keeps its own. (S-1)
+- **D-7: A campaign is still written in Presets.** "New campaign" on the Campaigns page opens that editor with a world
+  already picked. Moving campaigns out of Presets would be a change of its own. (S-1)

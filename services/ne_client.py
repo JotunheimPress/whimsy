@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Optional, Tuple
 from urllib.parse import quote
 
@@ -63,6 +64,15 @@ def base_url() -> str:
     return (os.environ.get("NARRATIVE_ENGINE_URL") or "http://narrative_engine:7860").rstrip("/")
 
 
+_SCREEN = {"scenario": "campaign", "campaign": "playthrough"}
+
+
+def screen_words(text: str) -> str:
+    """narrative_engine's words for a person, in the screens' names (WORLD_ERAS_PLAN.md D-1): its "scenario" is a
+    campaign here, its "campaign" a playthrough. Only in lower case: a title someone gave is theirs."""
+    return re.sub(r"(?<![\w/#-])(scenario|campaign)(?=s?\b(?!-))", lambda m: _SCREEN[m[1]], text)
+
+
 class NEError(Exception):
     pass
 
@@ -78,7 +88,7 @@ class Refused(NEError):
         self.status = status
         self.problem = problem or {}
         self.code = str(self.problem.get("type", "")).rsplit(":", 1)[-1]
-        self.detail = str(self.problem.get("detail") or self.problem.get("title") or "")
+        self.detail = screen_words(str(self.problem.get("detail") or self.problem.get("title") or ""))
         super().__init__(self.detail or f"refused ({status})")
 
 
