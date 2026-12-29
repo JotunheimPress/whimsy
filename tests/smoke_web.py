@@ -416,6 +416,52 @@ def cast_search_steps(page) -> None:
                            timeout=10_000)
 
 
+def start_presets_steps(page) -> None:
+    """On an open profile nobody has chatted with: Where you start… filled in from a preset, then by hand."""
+    def number(key):
+        return page.inner_text(f"#st-{key}-v")
+
+    page.click("[data-act=start-rel]")
+    page.wait_for_selector("#st-preset", timeout=10_000)
+    page.select_option("#st-preset", "enemy")
+    assert (number("affection"), number("tension")) == ("0", "100")
+    page.select_option("#st-preset", "dating")
+    assert (number("affection"), number("attraction"), number("tension")) == ("65", "70", "5")
+    assert "Together" in page.inner_text("#st-hint")
+    page.wait_for_timeout(400)
+    page.screenshot(path=str(SHOTS / "start-presets.png"))
+    page.locator("#st-trust").press("ArrowRight")
+    assert number("trust") == "60" and page.input_value("#st-preset") == ""
+    page.select_option("#st-preset", "friend-best")
+    page.click(".pt-narrow [data-save]")
+    page.wait_for_selector(".pt-prof-sec .pt-acc:text-is('Close')", timeout=10_000)
+    page.click("[data-act=start-rel]")
+    page.wait_for_selector("#st-preset", timeout=10_000)
+    assert page.input_value("#st-preset") == "friend-best"
+    page.click(".pt-narrow [data-clear]")
+    page.wait_for_selector(".pt-prof-sec .pt-acc:text-is('Stranger')", timeout=10_000)
+    # Playing someone of 16: no romance to start from.
+    profile, age = page.evaluate("location.hash"), ""
+    for new in ("16", None):
+        page.evaluate("location.hash = '#/personas'")
+        page.click(".pt-pcard.on", timeout=20_000)
+        page.wait_for_selector("#pe-age", state="attached", timeout=10_000)
+        page.locator(".pt-modal details:has(#pe-age)").evaluate_all("es => es.forEach(e => { e.open = true })")
+        age = page.input_value("#pe-age") if new else age
+        page.fill("#pe-age", new or age)
+        page.click(".pt-modal [data-save]")
+        page.wait_for_selector("#pe-age", state="detached", timeout=10_000)
+        page.evaluate(f"location.hash = '{profile}'")
+        page.click("[data-act=start-rel]", timeout=20_000)
+        page.wait_for_selector("#st-preset", timeout=10_000)
+        assert page.locator("#st-young").count() == (1 if new else 0)
+        assert page.locator("#st-preset optgroup").count() == (3 if new else 4)
+        if new:
+            page.screenshot(path=str(SHOTS / "start-presets-young.png"))
+        page.click(".pt-narrow [data-close]")
+        page.wait_for_timeout(400)
+
+
 def played_steps(page) -> None:
     """Someone in Smoke World's cast is copied as a persona: the campaign editor stops offering them as cast while that
     persona is picked, and offers them again, ticks kept, for anyone. Deletes the persona."""
@@ -1024,6 +1070,7 @@ def cast_steps(browser, page, errors: list) -> None:
         first_id = page.locator(".pt-card").first.get_attribute("data-open")
         page.goto(f"{URL}/whimsy/#/character/{first_id}")
         page.wait_for_selector(".pt-prof-head h2", timeout=120_000)
+        start_presets_steps(page)
         before_chats = page.locator("[data-chat]").count()
         page.click("[data-act=start]")
         page.wait_for_function("location.hash.startsWith('#/chat/')", timeout=15_000)

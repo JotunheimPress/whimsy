@@ -21,7 +21,7 @@ from appcode.bff.library import Library
 from appcode.bff.memory import Memory
 from appcode.bff.people import People
 from appcode.bff.shell import Shell
-from services import chat_view
+from services import catalog, chat_view
 from tests.ne_campaigns import problem
 
 NE_MODELS = Path(__file__).resolve().parents[2] / "narrative_engine" / "chat" / "models.py"
@@ -305,6 +305,15 @@ def test_where_a_relationship_starts_applies_only_before_the_first_chat(cur, nar
     assert run(m.set_start(tom.id, persona.id, clear=True))["ok"]
     assert narrative_engine.calls("DELETE", f"/pairings/{tom.id}/{persona.id}/default")
     assert run(m.start("nope", persona.id))["error"] == "that character no longer exists"
+
+
+def test_where_you_start_says_who_is_under_18(cur, narrative_engine):  # noqa: F811
+    world, persona, sc, mara, tom = _world(cur)
+    m = Memory(_user=cur.claims)
+    assert run(m.start(tom.id, persona.id))["young"] == []
+    persona.age = "16"
+    run(catalog.save_persona(cur, persona))
+    assert run(m.start(tom.id, persona.id))["young"] == [persona.name]
 
 
 def test_a_memory_left_behind_also_keeps_the_start_from_applying(cur, narrative_engine):  # noqa: F811
