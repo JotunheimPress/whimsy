@@ -132,7 +132,7 @@ class StudioView:
         spawn(self.load(), "studio")
 
     def unmount(self) -> None:
-        if self.dirty and self.data:
+        if (self.dirty or self.saving) and self.data:      # a save still going may yet be refused
             self._save_draft()
         self.listeners.clear()
         self.root = None
@@ -956,7 +956,8 @@ class StudioView:
 
     # --- save / cancel / duplicate / delete ------------------------------------------------
     async def _save(self, chat: bool = False, quiet: bool = False) -> bool:
-        """Save the form; True once saved. `quiet` (before a drawing): no toast and no new page."""
+        """Save the form; True once saved. A saved character's own page opens, as Cancel does; a new one stays here,
+        where its portrait can now be made. `quiet` (before a drawing): no toast and no new page."""
         if self.saving:
             return False
         data = self.collect()
@@ -967,25 +968,31 @@ class StudioView:
         self.saving = True
         by_id("st-status").textContent = "Saving…"
         c = self.data["card"]
+        self.dirty = False                          # set again by anything typed while it is being saved
+        saved, sent = False, (self.portrait, self.remove_portrait)
         try:
             r = await Studio().save(self.card_id, data["fields"], self.portrait,
                                     self.remove_portrait, data["starters"], data["lore"],
                                     data["beats"], self.import_source, data["people"], self.portrait_after,
                                     data.get("look"))
+            saved = not failed(r, "save")
         finally:
             self.saving = False
-        if failed(r, "save"):
+            self.dirty = self.dirty or not saved
+        if not saved:
+            if self.root is None:
+                return False
             by_id("st-status").textContent = "Not saved"
             if isinstance(r, dict) and r.get("field"):
                 el = self.root.querySelector(f'[data-f="{r["field"]}"]')
                 if el:
                     el.focus()
             return False
-        self.dirty = False
         self.import_source = None
         self.portrait_after = ""
-        _local("del", _draft_key(self.card_id))
-        _local("del", _draft_key(r["id"]))
+        if self.root is not None or not self.dirty:  # else the draft kept on leaving is newer than what was saved
+            _local("del", _draft_key(self.card_id))
+            _local("del", _draft_key(r["id"]))
         name = data["fields"]["name"]
         await self.app.refresh()
         if chat:
@@ -996,14 +1003,19 @@ class StudioView:
             return True
         if not quiet:
             toast(f"{name} saved.", "success")
+        if self.root is None:                       # the player went elsewhere: leave them there
+            return True
         if not self.card_id:
             self.app.go(f"create/{r['id']}")
             return True
-        if self.portrait or self.remove_portrait:
-            c["has_portrait"] = bool(self.portrait)
-        self.portrait, self.remove_portrait = "", False
+        if any(sent):
+            c["has_portrait"] = bool(sent[0])
+        if (self.portrait, self.remove_portrait) == sent:      # else another was picked meanwhile
+            self.portrait, self.remove_portrait = "", False
         c["updated_at"] = r.get("updated_at") or str(js.Date.now())
-        by_id("st-status").textContent = "Saved"
+        by_id("st-status").textContent = "Unsaved changes" if self.dirty else "Saved"
+        if not quiet and not self.dirty:
+            self.app.go(f"character/{self.card_id}")
         return True
 
     async def _cancel(self) -> None:

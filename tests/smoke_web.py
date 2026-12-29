@@ -140,11 +140,10 @@ def studio_steps(page) -> None:
     assert page.input_value("[data-starter]") == "Run the tests"
     assert page.input_value('[data-lore="keys"]') == "smoke"
 
-    # edit + save, then the profile shows it
+    # edit + save: back on the profile, which shows it
     page.fill('[data-f="creator_notes"]', "Edited tagline")
     page.click('[data-act="save"]')
-    page.wait_for_function("document.querySelector('#st-status').textContent === 'Saved'", timeout=15_000)
-    page.evaluate(f"location.hash = '#/character/{card_id}'")
+    page.wait_for_function(f"location.hash === '#/character/{card_id}'", timeout=15_000)
     page.wait_for_selector(".pt-prof-head h2", timeout=20_000)
     assert "Edited tagline" in page.inner_text(".pt-prof-head")
     assert page.locator(".pt-greet").count() and "2" in page.inner_text(".pt-prof-sec .pt-swipe")
@@ -161,8 +160,27 @@ def studio_steps(page) -> None:
     page.click('[data-act="restore"]')
     page.wait_for_timeout(300)
     assert page.input_value('[data-f="personality"]') == "unsaved draft text"
+    # typed while it is being saved: the editor stays open with it, and the next Save leaves
+    page.evaluate("""() => {
+        document.querySelector('[data-act="save"]').click();
+        const wait = setInterval(() => {
+            if (document.querySelector('#st-status').textContent !== 'Saving…') return;
+            clearInterval(wait);
+            const box = document.querySelector('[data-f="nickname"]');
+            box.value = 'Typed late';
+            box.dispatchEvent(new Event('input', {bubbles: true}));
+        }, 1);
+    }""")
+    page.wait_for_selector("text=Smoke Tester saved.", timeout=15_000)
+    page.wait_for_timeout(500)
+    assert page.evaluate("location.hash") == f"#/create/{card_id}"
+    assert page.inner_text("#st-status") == "Unsaved changes"
     page.click('[data-act="save"]')
-    page.wait_for_function("document.querySelector('#st-status').textContent === 'Saved'", timeout=15_000)
+    page.wait_for_function(f"location.hash === '#/character/{card_id}'", timeout=15_000)
+    page.evaluate(f"location.hash = '#/create/{card_id}'")
+    page.wait_for_selector('[data-f="name"]', timeout=20_000)
+    assert page.input_value('[data-f="nickname"]') == "Typed late"
+    assert page.locator('[data-act="restore"]').count() == 0, "a saved draft was offered again"
 
     page.click('[data-jump="look"]')
     page.wait_for_timeout(600)
