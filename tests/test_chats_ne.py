@@ -179,6 +179,11 @@ def test_options_send_only_what_changed_and_answer_with_all(cur, narrative_engin
     r = run(b.set_options(cid, False, None, None, True))
     assert body(narrative_engine.calls("PATCH", f"/chats/{cid}/options")[1]) == {
         "allow_side_characters": False, "guard_user": True}
+    r = run(b.set_options(cid, None, None, None, None, "short"))
+    assert body(narrative_engine.calls("PATCH", f"/chats/{cid}/options")[2]) == {"reply_length": "short"}
+    assert r["reply_length"] == "short" and run(b.open(cid))["session"]["reply_length"] == "short"
+    run(b.set_options(cid, None, None, None, None, ""))            # back to the card's own: sent, not left out
+    assert body(narrative_engine.calls("PATCH", f"/chats/{cid}/options")[3]) == {"reply_length": ""}
     assert run(b.open(cid))["session"]["guard_user"] is True
 
 
@@ -381,10 +386,11 @@ def test_down_leaves_the_rail_empty_but_the_shell_loads(cur, narrative_engine, h
 def test_session_and_preview_mapping():
     chat = {"id": "c", "template_id": "t", "player_id": "p", "scenario_id": "s", "title": "x", "messages": [],
             "options": {"allow_side_characters": False, "style": "story", "suggest_actions": True,
-                        "guard_user": True}}
+                        "guard_user": True, "reply_length": "two"}}
     s = chat_view.session(chat)
     assert s == {"id": "c", "character_id": "t", "persona_id": "p", "preset_id": "s", "title": "x", "messages": [],
-                 "allow_side_characters": False, "style": "story", "suggest_actions": True, "guard_user": True}
+                 "allow_side_characters": False, "style": "story", "suggest_actions": True, "guard_user": True,
+                 "reply_length": "two"}
     assert chat_view.preview({"last": {"role": "char", "text": "  a\n b " + "x" * 200}}) == ("a b " + "x" * 200)[:80]
     assert chat_view.preview({"last": None}) == ""
     assert chat_view.is_scenario({"scenario_id": "", "relationship": None}) is False
