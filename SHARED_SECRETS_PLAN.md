@@ -33,27 +33,26 @@ None.
 - Check: the test suite, with a round trip of every field; the form refuses an empty list of words, saying why; a
   secret stays out of what a player whose character doesn't know it can open; a browser run writes one and reads it back.
 - Needs: narrative_engine S-1
-- Ticket:
+- Ticket: #42
 
 ### [ ] S-2: The page shows who is answering
 - Files: `services/campaign_view.py`, the campaign page, tests
 - Check: tests for the `writing` event, for a stream without one (as today), and for stopping halfway; a browser run.
 - Needs: narrative_engine S-4
-- Ticket:
+- Ticket: #43
 
 ### [ ] S-3: The player can let someone in on it
 - Files: the campaign page, `services/ne_client.py`, tests
 - Check: after it, that character is listed as knowing; a refusal is shown in plain words.
 - Needs: S-1, narrative_engine S-5
-- Ticket:
+- Ticket: #44
 
 ### [ ] S-4: Live (changes a running service: ask first)
 - What: tag a rollback image, then rebuild, after narrative_engine's S-7. Start it with `WHIMSY_NPC_MAKER=on`, as it runs now.
 - Undo: the rollback image, started the same way.
 - Check: health answers, the sign-in page loads, and the owner writes a secret and plays one turn.
 - Needs: S-1 to S-3
-- Ticket:
-
+- Ticket: #45
 ## Likely failures
 1. The words are too common ("father") and strip harmless text → the form warns on words found in more than 5
    sentences of the world's sheets → S-1.
