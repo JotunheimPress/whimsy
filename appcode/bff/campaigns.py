@@ -544,7 +544,8 @@ class Campaigns:
                 return {"ok": False, "error": "it isn't there any more"}
             base = catalog.world_from_ne(stored) if stored is not None else World()
             data = base.model_dump()
-            for key in ("name", "description", "rules", "narrator_guidance", "relationship_mode", "cast", "lore",
+            for key in ("name", "description", "rules", "narrator_guidance", "writing_style",
+                        "writing_style_off", "relationship_mode", "cast", "lore",
                         "kind", "builds_on", "starts", "ends", "timeline"):
                 if key in (fields or {}):
                     data[key] = fields[key]

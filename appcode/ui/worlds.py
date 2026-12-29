@@ -17,6 +17,7 @@ from ui.common import Listeners, Modal, attr, closest, download_json, esc, faile
 from ui.hub_share import ShareDialog, share_button
 from ui.timeline import TimelineEditor
 from ui.world_rows import inherited, tree
+from ui.writing_style import read_style, style_box
 
 VISIBILITY = [("public", "Everyone"), ("family", "Family"), ("restricted", "Only those listed"),
               ("narrator", "Narrator only"), ("undiscovered", "Hidden until found")]
@@ -288,6 +289,7 @@ class WorldEditor:
             f'<label>Description<textarea id="we-desc" rows="2">{esc(w.get("description") or "")}</textarea></label>'
             f'<label>How the world works<textarea id="we-rules" rows="4" placeholder="Magic is inherited…">{esc(w.get("rules") or "")}</textarea></label>'
             f'<label>How to narrate it<textarea id="we-guide" rows="3" placeholder="Wry, grounded, never gratuitously archaic…">{esc(w.get("narrator_guidance") or "")}</textarea></label>'
+            + style_box(w, "we", "World" if w.get("kind") == "setting" else "era", esc) +
             '<label>Relationships<select id="we-mode">'
             f'<option value="qualitative"{" selected" if mode == "qualitative" else ""}>In words (notes)</option>'
             f'<option value="numeric"{" selected" if mode == "numeric" else ""}>With numbers too</option></select></label>'
@@ -437,6 +439,7 @@ class WorldEditor:
                   "description": str(p.querySelector("#we-desc").value).strip(),
                   "rules": str(p.querySelector("#we-rules").value).strip(),
                   "narrator_guidance": str(p.querySelector("#we-guide").value).strip(),
+                  **read_style(p, "we"),
                   "relationship_mode": str(p.querySelector("#we-mode").value),
                   "cast": [attr(b, "data-cast") for b in p.querySelectorAll("[data-cast]") if b.checked],
                   "lore": read_world_lore(p, self.lore)}

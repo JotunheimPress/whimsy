@@ -23,6 +23,7 @@ def items():
         Suggestion("setting", WORLD, "Smoke World", "Tides are explained there."),
         Suggestion("style", STYLE, "Smoke Ink", ""))), {
         "name": "Smoke Winter", "description": "Cold.", "rules": "No thaw.", "narrator_guidance": "Slowly.",
+        "writing_style": "SMOKE-STYLE, short and dry.",
         "lore": [entry(FIRST, 1), entry(SECOND, 2)]}
     for hub_id, name in ((FIRST, "Smoke First"), (SECOND, "Smoke Second")):
         yield dict(kind="character", id=hub_id, name=name), {"name": name, "description": "From the hub."}

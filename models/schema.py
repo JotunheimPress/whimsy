@@ -89,6 +89,8 @@ class RelationshipPreset(BaseModel):
     timeline: List[Dict[str, Any]] = []  # this story's own events, beside the world's
     rules: str = ""                      # this story's own, after the world's
     narrator_guidance: str = ""
+    writing_style: str = ""              # as a World's; this story's own comes before it
+    writing_style_off: bool = False
     leaves_out: List[str] = []           # ids of the world's cast, lore and events this story does without
     start_location: str = ""
     cast: List[str] = []                 # card ids of the NPCs present at the start
@@ -342,6 +344,8 @@ class World(BaseModel):
     description: str = ""
     rules: str = ""                      # how the world works (magic, limits, tone)
     narrator_guidance: str = ""          # how to narrate it
+    writing_style: str = ""              # how the sentences read: a rule to the AI (ui/writing_style.py)
+    writing_style_off: bool = False      # not used: nobody here has read and accepted it yet
     lore: List[LorebookEntry] = []
     cast: List[str] = []                 # card ids of the world's characters
     relationship_mode: str = "qualitative"

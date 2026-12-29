@@ -201,7 +201,7 @@ class HubPage:
             return _failed(exc)
         c = got.get("item") or {}
         return {"ok": True, "description": str(c.get("description") or ""), "rules": str(c.get("rules") or ""),
-                "guidance": str(c.get("narrator_guidance") or "")}
+                "guidance": str(c.get("narrator_guidance") or ""), "style": str(c.get("writing_style") or "")}
 
     async def add(self, era: dict | None, setting: dict | None, characters: list, dry_run: bool) -> dict:
         """Add what was picked, or (`dry_run`) say what that would be."""

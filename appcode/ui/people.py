@@ -449,6 +449,7 @@ class PresetsView:
                 self.editor = PresetEditor(self, p)
 
 
+from ui.writing_style import read_style, style_box  # noqa: E402
 from ui.scenario_tab import OPENING_KINDS  # noqa: E402 - one set of labels with the campaign's Scenario tab
 
 
@@ -619,6 +620,7 @@ class PresetEditor:
                 f'how its world works.">{esc(self.p.get("rules") or "")}</textarea></label>'
                 '<label>How to narrate it<textarea id="pr-guide" rows="2" placeholder="Slow and quiet; let silences sit.">'
                 f'{esc(self.p.get("narrator_guidance") or "")}</textarea></label>'
+                + style_box(self.p, "pr", "campaign", esc) +
                 '<details class="pt-access" id="pr-leave"><summary></summary><div id="pr-leave-list"></div></details>'
                 '<h3 class="pt-sub">This story\'s events <small>beside its era\'s timeline, each on its day</small></h3>'
                 '<div id="pr-timeline"></div>')
@@ -761,6 +763,7 @@ class PresetEditor:
             fields.update({"starts_on": str(panel.querySelector("#pr-starts-on").value).strip(),
                            "rules": str(panel.querySelector("#pr-rules").value).strip(),
                            "narrator_guidance": str(panel.querySelector("#pr-guide").value).strip(),
+                           **read_style(panel, "pr"),
                            "leaves_out": self._left_out(), "timeline": self.timeline.value()})
         if panel.querySelector("#pr-st-need"):
             fields.update({"story": {k: str(panel.querySelector(f"#pr-st-{k}").value).strip()
