@@ -242,7 +242,8 @@ def test_a_campaigns_own_fields_survive_a_save_and_a_reload(narrative_engine, cu
     assert w["lore"] == [{"id": "sea", "name": "The sea"}, {"id": "pier", "name": "An old pier"}]
     assert w["events"] == [{"id": "bell", "name": "The bell", "on": "1912-04-12"}] and w["cast"] == ["mara", "tom"]
 
-    own = {"starts_on": "1912-04-11", "rules": "Nobody lies.", "narrator_guidance": "Quiet."}
+    own = {"starts_on": "1912-04-11", "rules": "Nobody lies.", "narrator_guidance": "Quiet.",
+           "writing_style": "Dry.", "writing_style_off": True}
     pid = run(ppl.save_preset("", {"name": "Docks", "world_id": wid, "members": ["mara"], **own,
                                    "leaves_out": ["tom", "sea", "bell", "mara", "sea"]}))["id"]
     got = run(ppl.presets())["presets"][0]
@@ -256,11 +257,12 @@ def test_an_old_campaign_opens_and_saves_unchanged(narrative_engine, cur):  # no
     ppl = People(_user=cur.claims)
     pid = run(ppl.save_preset("", {"name": "Docks"}))["id"]
     store = narrative_engine.store("scenarios", cur.project)
-    new = ("starts_on", "timeline", "rules", "narrator_guidance", "leaves_out")
+    new = ("starts_on", "timeline", "rules", "narrator_guidance", "writing_style", "writing_style_off", "leaves_out")
     before = store[pid] = {k: v for k, v in store[pid].items() if k not in new}
     p = run(ppl.presets())["presets"][0]
     assert run(ppl.save_preset(pid, {k: p[k] for k in ("name", "rules", "leaves_out", "starts_on")}))["ok"]
     after = {k: v for k, v in store[pid].items() if k != "updated_at"}
     assert {k: after.pop(k) for k in new} == {"starts_on": "", "timeline": [], "rules": "", "narrator_guidance": "",
+                                               "writing_style": "", "writing_style_off": False,
                                                "leaves_out": []}
     assert after == {k: v for k, v in before.items() if k != "updated_at"}

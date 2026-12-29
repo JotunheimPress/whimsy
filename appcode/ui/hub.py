@@ -353,6 +353,8 @@ class EraDialog:
         if failed(r, "read it") or self.modal is None or self.step != "world":
             return
         parts = [f"<p>{esc(r[k])}</p>" for k in ("description", "rules", "guidance") if r[k]]
+        if r["style"]:
+            parts.append(f'<p class="pt-dim">Its writing style, not used until you turn it on in the editor:</p><p>{esc(r["style"])}</p>')
         self.modal.panel.querySelector("#hub-rules").innerHTML = (
             f'<div class="pt-hub-rules">{"".join(parts) or "<p>Nothing special.</p>"}</div>')
 
