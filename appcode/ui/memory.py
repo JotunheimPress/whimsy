@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from bff.memory import Memory
 from ui.common import Modal, attr, closest, esc, failed, spawn, toast
+from ui.start_presets import groups, hint, matching, values as preset_values
 from ui.studio import _power_label
 
 
@@ -224,14 +225,15 @@ START_AXES = [("affection", "Affection"), ("trust", "Trust"), ("attraction", "At
 
 class StartModal:
     """Where a character's relationship with a persona starts (narrative_engine's pairing default): family
-    starts close, strangers at zero. It changes the relationship at once only while they have never chatted
-    and remember nothing; after that it is kept for a project moved elsewhere."""
+    starts close, strangers at zero. "Start as" fills the sliders in from ui/start_presets.py.
+    It changes the relationship at once only while they have never chatted and remember nothing; after that it is kept for a project moved elsewhere."""
 
     def __init__(self, card_id: str, persona_id: str, on_saved=None) -> None:
         self.card_id, self.persona_id, self.on_saved = card_id, persona_id, on_saved
         self.modal = Modal('<div class="pt-prof-loading"><span class="pt-spin"></span></div>', cls="pt-narrow")
         self.modal.listeners.on(self.modal.panel, "click", self._on_click)
         self.modal.listeners.on(self.modal.panel, "input", self._on_input)
+        self.modal.listeners.on(self.modal.panel, "change", self._on_change)
         spawn(self.load(), "relationship start")
 
     async def load(self) -> None:
@@ -246,6 +248,12 @@ class StartModal:
             f'<label class="pt-slider"><span>{label} · <b id="st-{key}-v">{float(v.get(key) or 0):g}</b></span>'
             f'<input type="range" id="st-{key}" data-axis="{key}" min="0" max="100" step="5" '
             f'value="{float(v.get(key) or 0):g}"></label>' for key, label in START_AXES)
+        young = r.get("young") or []
+        picked = matching(v, not young) if r.get("set") else ""
+        options = "".join(
+            f'<optgroup label="{esc(group)}">' + "".join(
+                f'<option value="{pid}"{" selected" if pid == picked else ""}>{esc(label)}</option>'
+                for pid, label, _, _ in presets) + '</optgroup>' for group, presets in groups(not young))
         when = ("You haven't chatted yet, so this is where you start." if r.get("fresh") else
                 "You have chatted already, so your relationship stays where it is; this is kept as where it "
                 "starts if your library moves to another install.")
@@ -253,16 +261,35 @@ class StartModal:
             '<div class="pt-form">'
             f'<h2>Where you start <span class="pt-dim">with {esc(r["character"])}</span></h2>'
             '<p class="pt-dim">Family or old friends can start close; strangers start at zero.</p>'
+            f'<label>Start as<select id="st-preset"><option value="">Your own numbers</option>{options}</select></label>'
+            f'<p class="pt-dim" id="st-hint">{esc(self._hint(picked))}</p>'
+            + (f'<p class="pt-dim" id="st-young">Romance isn\'t offered: {esc(" and ".join(young))} '
+               f'{"are" if len(young) > 1 else "is"} under 18.</p>' if young else "")
             + rows + f'<p class="pt-dim">{esc(when)}</p>'
             '<div class="pt-form-actions">'
             + ('<button class="pt-btn ghost" data-clear="1">Start at zero</button>' if r.get("set") else "")
             + '<span class="pt-flex"></span><button class="pt-btn ghost" data-close="1">Cancel</button>'
             '<button class="pt-btn primary" data-save="1">Save</button></div></div>')
 
+    @staticmethod
+    def _hint(preset_id: str) -> str:
+        return hint(preset_id) or "Pick one to fill in the sliders, then change any of them."
+
     def _on_input(self, ev) -> None:
         key = attr(ev.target, "data-axis")
         if key:
             self.modal.panel.querySelector(f"#st-{key}-v").textContent = str(ev.target.value)
+            self.modal.panel.querySelector("#st-preset").value = ""          # their own numbers now
+            self.modal.panel.querySelector("#st-hint").textContent = self._hint("")
+
+    def _on_change(self, ev) -> None:
+        if attr(ev.target, "id") != "st-preset":
+            return
+        panel, picked = self.modal.panel, str(ev.target.value)
+        panel.querySelector("#st-hint").textContent = self._hint(picked)
+        for key, number in preset_values(picked).items():
+            panel.querySelector(f"#st-{key}").value = str(number)
+            panel.querySelector(f"#st-{key}-v").textContent = str(number)
 
     def _on_click(self, ev) -> None:
         if closest(ev, "[data-save]"):

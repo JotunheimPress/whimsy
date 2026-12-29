@@ -203,8 +203,11 @@ class Memory:
     # --- where a relationship starts (narrative_engine's pairing default, D-31) -----------------------
     async def start(self, card_id: str, persona_id: str) -> dict:
         """Where this character's relationship with this persona starts, and whether it still applies at
-        once (no chat and nothing remembered yet) or is only kept."""
-        from services import cards
+        once (no chat and nothing remembered yet) or is only kept. `young`: who of the two is under 18, so
+        the page offers no romance to start from."""
+        from services import cards, catalog
+        from services.ages import under_18
+        from services.npc_looks import look_of
 
         cur, client = await self._client()
         if cur is None:
@@ -215,10 +218,14 @@ class Memory:
                 return {"ok": False, "error": "that character no longer exists"}
             p = await client.get_pairing(card.id, persona_id or "")
             fresh = await _untouched(cur, card.id, persona_id or "", p)
+            persona = next((x for x in await catalog.personas(cur) if x.id == persona_id), None)
         except Exception as exc:  # noqa: BLE001
             return _failed(exc)
+        young = [card.name] if under_18(look_of(card).get("age", ""), card.description, card.personality) else []
+        if persona is not None and under_18(persona.age, persona.description, persona.background):
+            young.append(persona.name)
         d = p.get("default") or {}
-        return {"ok": True, "character": card.name, "set": bool(p.get("default")), "fresh": fresh,
+        return {"ok": True, "character": card.name, "set": bool(p.get("default")), "fresh": fresh, "young": young,
                 "values": {k: float(d.get(k) or 0) for k in AXES}}
 
     async def set_start(self, card_id: str, persona_id: str, values: dict | None = None,

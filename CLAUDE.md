@@ -185,7 +185,9 @@ data/u/<uid>/creators/  # Create with AI's interviews
   `changes_after`. "Suggestions after each turn" is in the browser (D-26).
 - **Chats** (S-7): `appcode/bff/chat.py`, `memory.py` and the chat parts of `library`, `shell` and `people` call its
   `…/chats` and `…/pairings` routes; `services/chat_view.py` maps the names (D-30). A scenario always makes a scenario
-  chat (D-32). "Where you start…" on the profile sets the pairing's default relationship (D-31).
+  chat (D-32). "Where you start…" on the profile sets the pairing's default relationship (D-31);
+  its "Start as" list is `appcode/ui/start_presets.py`, without the romance group when `services/ages.py` reads either
+  of the two as under 18.
 - **Files** (S-8): the library file is its project file (`/pmedia/library/…`, D-35), adventure packs share a campaign's
   scenario (`/pmedia/adventure/…`, D-36), and seed packs (`/pmedia/seedpack/…`), World Info and campaign files go to its
   `/imports/…` routes. Cards and personas keep Whimsy's readers (D-34).
