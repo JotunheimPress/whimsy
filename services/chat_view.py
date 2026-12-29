@@ -1,7 +1,7 @@
 """narrative_engine's chats in the shapes the chat page reads (WHIMSY_SERVICES_PLAN.md S-7).
 
 narrative_engine's `Chat` is Whimsy's `ChatSession` under its own names: `template_id` is `character_id`,
-`player_id` is `persona_id`, `scenario_id` is `preset_id`, and the four options sit in `options` instead of on
+`player_id` is `persona_id`, `scenario_id` is `preset_id`, and the options sit in `options` instead of on
 the chat. `session` maps one back. A pairing (`GET …/pairings/{template}/{player}`) is the relationship summary
 the page already reads (stage, axes, power and social acceptance as the turn reads them) plus the long-term
 memory, so `relationship` only drops the memory from it.
@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 NAMES = {"template_id": "character_id", "player_id": "persona_id", "scenario_id": "preset_id"}
-OPTIONS = ("allow_side_characters", "style", "suggest_actions", "guard_user")
+OPTIONS = ("allow_side_characters", "style", "suggest_actions", "guard_user", "reply_length")
 PREVIEW = 80               # characters of the newest line in the rail and the chat list
 
 

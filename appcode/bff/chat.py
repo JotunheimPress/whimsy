@@ -138,12 +138,13 @@ class Chat:
 
     async def set_options(self, session_id: str, allow_side_characters: bool | None = None,
                           style: str | None = None, suggest_actions: bool | None = None,
-                          guard_user: bool | None = None) -> dict:
+                          guard_user: bool | None = None, reply_length: str | None = None) -> dict:
         """Per-chat options from the roleplay bar: side characters, the writing style ("chat" | "story"),
-        suggested actions and the guard on {{user}}'s character. Any may be left out (None) to keep it."""
+        suggested actions, the guard on {{user}}'s character and the reply length ("" is the card's own).
+        Any may be left out (None) to keep it."""
         given = {"allow_side_characters": allow_side_characters, "style": style,
-                 "suggest_actions": suggest_actions, "guard_user": guard_user}
-        body = {k: (v if k == "style" else bool(v)) for k, v in given.items() if v is not None}
+                 "suggest_actions": suggest_actions, "guard_user": guard_user, "reply_length": reply_length}
+        body = {k: (v if k in ("style", "reply_length") else bool(v)) for k, v in given.items() if v is not None}
         return await self._call(lambda c: c.change_chat_options(session_id or "", body))
 
     async def swipe(self, session_id: str, index: int) -> dict:

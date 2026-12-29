@@ -84,7 +84,7 @@ class Chats:
                 "relationship": {"stage": "Acquaintance", **{k: 10.0 for k in AXES}} if scenario_id else None,
                 "pending_milestone": "",
                 "options": {"allow_side_characters": True, "style": "chat", "suggest_actions": False,
-                            "guard_user": False},
+                            "guard_user": False, "reply_length": ""},
                 "revision": 1, "created_at": now, "updated_at": now}
         self.store(project)[chat["id"]] = chat
         return chat

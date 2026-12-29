@@ -70,6 +70,11 @@ def _day_label(day_key: str) -> str:
 
 TYPING = '<span class="pt-typing"><i></i><i></i><i></i></span>'
 
+# narrative_engine's reply lengths, as a campaign's bar words them (ui/campaign.py).
+LENGTHS = (("", "Default length"), ("short", "Short"), ("paragraph", "~120 words"), ("two", "~220 words"),
+           ("passage", "~400 words"))
+
+
 class ChatView:
     def __init__(self, app, session_id: str = "") -> None:
         self.app = app
@@ -91,6 +96,7 @@ class ChatView:
         self.root = root
         root.innerHTML = '<div class="pt-chat-loading"><span class="pt-spin"></span></div>'
         self.listeners.on(root, "click", self._on_click)
+        self.listeners.on(root, "change", self._on_change)
         spawn(self.load(), "open chat")
 
     def unmount(self) -> None:
@@ -167,6 +173,9 @@ class ChatView:
         story = self.data["session"].get("style") == "story"
         sugg = bool(self.data["session"].get("suggest_actions"))
         guard = bool(self.data["session"].get("guard_user"))
+        picked = self.data["session"].get("reply_length") or ""
+        lengths = "".join(f'<option value="{k}"{" selected" if k == picked else ""}>{label}</option>'
+                          for k, label in LENGTHS)
         return (
             '<div class="pt-rpbar" id="ch-rpbar">'
             '<button class="pt-rpbtn" data-rp="narrate" title="The narrator describes something '
@@ -187,6 +196,9 @@ class ChatView:
             'like a novel, carrying the world and the people in it. Off: one short reply at a time.">'
             f'<input type="checkbox" id="ch-rp-story"{" checked" if story else ""}>'
             'Story style</label>'
+            f'<label class="pt-rpchk" title="How long each reply is. Default: the length set on {name}\'s card, '
+            'or the style\'s own."><select id="ch-rp-length" aria-label="Reply length">'
+            f'{lengths}</select></label>'
             '<label class="pt-rpchk pt-rpchk-more" title="After each reply or narration, suggest a '
             'few things you could do next. Click one to put it in the box. One extra model call '
             'per turn.">'
@@ -244,7 +256,8 @@ class ChatView:
             tail = "A one-off scene: nothing here changes your lasting relationship."
         else:
             tail = f"{name} remembers you across chats."
-        return f"Enter to send · Shift+Enter for a new line · {tail}"
+        return ("Enter to send · Shift+Enter for a new line · a last line of its own in <code>(( double "
+                f"brackets ))</code> steers the reply out of character · {tail}")
 
     def _render_header(self) -> None:
         d = self.data
@@ -828,6 +841,20 @@ class ChatView:
             box = by_id("ch-rp-story")
             if box:
                 box.checked = not on
+
+    def _on_change(self, ev) -> None:
+        if str(ev.target.id or "") == "ch-rp-length":
+            spawn(self._set_length(str(ev.target.value or "")), "reply length")
+
+    async def _set_length(self, length: str) -> None:
+        r = await Chat().set_options(self.sid, None, None, None, None, length)
+        if isinstance(r, dict) and r.get("ok"):
+            self.data["session"]["reply_length"] = r.get("reply_length") or ""
+        else:
+            failed(r, "save the reply length")
+            box = by_id("ch-rp-length")
+            if box:
+                box.value = self.data["session"].get("reply_length") or ""
 
     async def _set_flag(self, key: str, box_id: str, on: bool) -> None:
         """Suggestions / Guard my character: one option each, saved on the chat."""
