@@ -73,7 +73,7 @@ class Engine:
             i = next(i for i in self.items if (i["kind"], i["id"]) == (kind, hub_id))
             out = {**i, "picture": False, "counts": {"lore": 6, "secrets": 4, "events": 1, "characters": 2}}
             if req.url.params.get("full") == "true":
-                out["item"] = {"description": "Cold.", "rules": "No thaw.", "narrator_guidance": "Slowly.",
+                out["item"] = {"description": "Cold.", "rules": "No thaw.", "narrator_guidance": "Slowly.", "writing_style": "Dry.",
                                "lore": [{"content": "SECRET"}], "timeline": [{"name": "SECRET"}]}
             return httpx.Response(200, json=out)
         body = json.loads(req.content)
@@ -172,7 +172,7 @@ def test_what_was_picked_is_sent_and_nothing_else(engine, page):
 
 def test_the_rules_are_shown_without_the_secrets(engine, page):
     r = run(page.rules("era", {"id": WINTER, "version": 2, "source": "Halo"}))
-    assert r == {"ok": True, "description": "Cold.", "rules": "No thaw.", "guidance": "Slowly."}
+    assert r == {"ok": True, "description": "Cold.", "rules": "No thaw.", "guidance": "Slowly.", "style": "Dry."}
 
 
 def test_a_refusal_is_said_and_an_update_goes_through(engine, page):

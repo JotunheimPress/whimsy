@@ -1,6 +1,10 @@
 """What the Worlds page shows, worked out without a browser (WORLD_ERAS_PLAN.md S-2)."""
 from __future__ import annotations
 
+from ui.writing_style import waiting
+
+STYLE_WAITS = "Its writing style isn't in use: edit it to read it and turn it on"
+
 
 def key(e: dict) -> str:
     return " ".join(str(e.get("name") or "").lower().split())
@@ -40,7 +44,8 @@ def tree(data: dict) -> list:
     names = {c["id"]: c["name"] for c in data.get("characters") or []}
 
     def era(w: dict) -> dict:
-        return {"id": w["id"], "name": w["name"], "about": " · ".join(x for x in (dates(w), w.get("description") or "") if x),
+        return {"id": w["id"], "name": w["name"], "about": " · ".join(x for x in (dates(w), STYLE_WAITS if waiting(w) else "",
+                                                                          w.get("description") or "") if x),
                 "cast": [names[c] for c in w.get("cast") or [] if c in names],
                 "campaigns": [{"name": c["name"], "go": "Continue" if c.get("latest") else "Play",
                                "href": f"#/campaign/{c['latest']}" if c.get("latest") else f"#/campaigns/start/{c['id']}"}
@@ -48,7 +53,7 @@ def tree(data: dict) -> list:
     out = []
     for setting, eras in by_setting(data.get("worlds") or []):
         if setting is not None:
-            out.append({"id": setting["id"], "name": setting["name"], "about": setting.get("description") or "",
+            out.append({"id": setting["id"], "name": setting["name"], "about": " · ".join(x for x in (STYLE_WAITS if waiting(setting) else "", setting.get("description") or "") if x),
                         "eras": [era(w) for w in eras]})
         else:
             out += [{"id": "", "name": w["name"], "about": "", "eras": [era(w)]} for w in eras]

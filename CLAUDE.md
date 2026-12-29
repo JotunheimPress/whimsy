@@ -218,6 +218,9 @@ data/u/<uid>/creators/  # Create with AI's interviews
   portrait style's), npc_maker takes it with the admin's own token and checks again; only the texts that were read go out (`_read_mark`), since making a file
   uses up a version. The page already says World and Era for `setting` and `world`. Tests: `test_hub`; in a browser over real services,
   `WHIMSY_SMOKE=hub` with `tests/seed_hub.py`.
+- **Writing style** (`ui/writing_style.py`; narrative_engine's `WRITING_STYLE_PLAN.md`): a box in the World, era and campaign
+  editors. The AI obeys it as a rule, so one from a file or the Hub arrives off, the Worlds page says so, and only the tick
+  turns it on. The box links to the wiki's Writing-Styles page. Tests: `test_writing_style`; `style_steps` in the browser.
 - **Import any character file** (#26): `card_io.import_card_bytes` imports a standard card (V2/V3, a bare card dict,
   the old Pygmalion/W++ file) and raises `NeedsConversion` for anything else; the Studio sends the text to
   `Studio.convert` (`@bff_stream`: `progress` every 3 s, then `done` with an unsaved card). Code copies what has a

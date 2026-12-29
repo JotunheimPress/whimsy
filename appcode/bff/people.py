@@ -16,7 +16,7 @@ PRESET_FIELDS = ("name", "description", "character_id", "persona_id", "scenario_
                  "power_dynamic", "social_acceptance", "affection", "trust", "attraction",
                  "tension", "emotional_intimacy", "physical_willingness",
                  "world_id", "start_date", "start_location", "cast", "members", "story",
-                 "starts_on", "rules", "narrator_guidance", "leaves_out", "timeline")
+                 "starts_on", "rules", "narrator_guidance", "writing_style", "writing_style_off", "leaves_out", "timeline")
 
 
 @backend_for_frontend

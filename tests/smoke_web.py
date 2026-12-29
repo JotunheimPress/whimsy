@@ -392,6 +392,8 @@ def adventure_steps(page) -> None:
     page.evaluate(f"location.hash = '#/presets/new/{era}'")
     page.wait_for_selector("#pr-name", timeout=20_000)
     page.fill("#pr-name", "Smoke Adventure")
+    page.locator("#pr-style-text").evaluate("e => { e.closest('details').open = true }")
+    page.fill("#pr-style-text", "Short and dry.")
     page.click(".pt-modal [data-save]")
     card = ".pt-crow:has-text('Smoke Adventure')"
     page.evaluate("location.hash = '#/presets'")
@@ -426,15 +428,20 @@ def adventure_steps(page) -> None:
     page.click(".pt-modal [data-close] >> nth=0")
     page.evaluate("location.hash = '#/worlds'")
     page.wait_for_selector(".pt-era h3:text('Smoke World') >> nth=1", timeout=20_000)
+    used = []
     for _ in range(2):                                    # an era with a campaign can't be deleted
         page.evaluate("location.hash = '#/presets'")
         page.wait_for_selector(card, timeout=20_000)
         n = page.locator(card).count()
         page.locator(card).first.click()
+        page.wait_for_selector("#pr-style-text", state="attached", timeout=10_000)
+        assert page.input_value("#pr-style-text") == "Short and dry."
+        used.append(page.is_checked("#pr-style-on"))
         page.click(".pt-modal [data-delete]")
         _confirm(page, "Delete")
         page.wait_for_function(f"[...document.querySelectorAll('.pt-crow')].filter(c => c.innerText.includes('Smoke Adventure')).length === {n - 1}",
                                timeout=10_000)
+    assert sorted(used) == [False, True], used            # on where it was written, off in the copy from a file
     _delete_era(page, copy)
 
 
@@ -611,6 +618,7 @@ def hub_steps(page) -> None:
     assert "What holds in every era of Smoke World stays out" in body() and "SMOKE-SECRET" not in body()
     page.click("[data-step=rules]")
     page.wait_for_selector(".pt-hub-rules:has-text('No thaw.')", timeout=20_000)
+    assert "not used until you turn it on" in body() and "SMOKE-STYLE" in body()
     page.wait_for_timeout(400)
     page.screenshot(path=str(SHOTS / "hub-world.png"))
     page.check(".pt-modal input[value=none]")
@@ -659,6 +667,35 @@ def hub_steps(page) -> None:
     page.screenshot(path=str(SHOTS / "hub-phone-world.png"))
     page.keyboard.press("Escape")
     page.set_viewport_size({"width": 1440, "height": 900})
+
+
+def style_steps(page) -> None:
+    """The Writing style of an era that came from the Hub: off, said on its row, and on once it is ticked."""
+    def era():
+        page.evaluate("location.hash = '#/chats'")
+        page.wait_for_timeout(300)
+        page.evaluate("location.hash = '#/worlds'")
+        page.wait_for_selector(".pt-era:has(h3:text-is('Smoke Winter'))", timeout=20_000)
+        return page.locator(".pt-era:has(h3:text-is('Smoke Winter'))").first
+
+    def edit():
+        era().locator("[data-edit]").first.click()
+        page.wait_for_selector("#we-style-text", timeout=10_000)
+        page.locator("#we-style-text").scroll_into_view_if_needed()
+        page.wait_for_timeout(400)
+
+    assert "writing style isn't in use" in era().inner_text()
+    page.screenshot(path=str(SHOTS / "style-row.png"))
+    edit()
+    assert "SMOKE-STYLE" in page.input_value("#we-style-text") and not page.is_checked("#we-style-on")
+    page.screenshot(path=str(SHOTS / "style-off.png"))
+    page.check("#we-style-on")
+    page.click("[data-save]")
+    page.wait_for_selector("#we-style-text", state="detached", timeout=10_000)
+    assert "writing style isn't in use" not in era().inner_text()
+    edit()
+    assert page.is_checked("#we-style-on") and page.locator(".pt-modal :text('Not in use')").count() == 0
+    page.keyboard.press("Escape")
 
 
 def share_steps(page) -> None:
@@ -841,6 +878,7 @@ def run_steps(browser, page, errors: list) -> None:
 
         if "hub" in PARTS:                                 # with a folder from tests/seed_hub.py
             hub_steps(page)
+            style_steps(page)
             share_steps(page)
         if "pages" in PARTS:
             pages_steps(page)
