@@ -135,7 +135,7 @@ services/
   npc.py                # a card's RPG fields in extensions.whimsy (speech style, goals, secret ids, agency, groups)
   persona_io.py         # persona import/export and the clean-up every saved persona goes through
   creator.py · creator_kinds.py   # Create with AI: the interview and its kinds (S-9 saves into narrative_engine)
-  creator_story.py · ready_made.py · adopt.py   # the guided first story · Lantern Harbor, ready to play · playing one of the cast
+  creator_story.py · ready_made.py · adopt.py   # the guided first story · Lantern Harbor, ready to play · playing one of the cast, Copy as persona
   names.py              # name matching and a model's JSON, for Create with AI
   kobold.py             # KoboldCPP client (Create with AI, the card converter)
   jp_auth.py · web_sessions.py   # jp-auth client; sessions and each account's project

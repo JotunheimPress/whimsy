@@ -135,6 +135,27 @@ class People:
             return failed
         return {"ok": True, "id": p.id, "name": p.name}
 
+    async def copy_as_persona(self, card_id: str, again: bool = False) -> dict:
+        """A new persona copied from this cast member: {ok, id, name, shortened}, `shortened` naming the texts that didn't
+        fit. {ok, exists: True} and nothing made when there is one already, unless `again`."""
+        from services import adopt
+        from whimsy_web.present import ne_failure
+
+        cur = await self._cur()
+        if cur is None:
+            return {"ok": False, "error": "not signed in", "signed_out": True}
+        try:
+            p, cut = await adopt.copy(cur, card_id, again)
+        except adopt.CantPlay as exc:
+            return {"ok": False, "error": str(exc)}
+        except Exception as exc:  # noqa: BLE001
+            if (failed := ne_failure(exc)) is None:
+                raise
+            return failed
+        if p is None:
+            return {"ok": True, "exists": True}
+        return {"ok": True, "id": p.id, "name": p.name, "shortened": cut}
+
     async def import_personas(self, text: str) -> dict:
         """Personas from an imported JSON file (services.persona_io lists the formats), each
         saved as a new persona. None of them becomes the active one."""

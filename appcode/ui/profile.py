@@ -6,6 +6,7 @@ Actions, in Ember's order with Whimsy's extras:
   as the active persona, in narrative_engine.
 - **Scenario…** — Whimsy's preset wizard: persona and preset. A scenario chat has the preset's own
   relationship, a fresh start for that chat only (narrative_engine has no "keep the relationship" mode, D-32).
+- **Copy as persona** — someone to play, made from this card (services/adopt.py), opened in the persona editor.
 - **Edit** (the Studio, Phase 4) · **Export** (V2/V3 PNG) · **Delete** (confirmed).
 
 The relationship strip shows where this character stands with the active persona.
@@ -17,6 +18,7 @@ import js
 from wapyt import ContextMenu, ContextMenuConfig, MenuItem, message
 
 from bff.library import Library
+from bff.people import People
 from ui.common import (Modal, ago, character_deleted, attr, avatar_html, closest, esc, failed, full_size, picture_name,
                        portrait_url, spawn, toast)
 from ui.play_as import start_as
@@ -110,6 +112,8 @@ class ProfileModal:
             actions.append('<button class="pt-btn" data-act="scenario"><i class="mdi mdi-tune-variant"></i>One-off scene…</button>')
         actions += [
             f'<a class="pt-btn" href="#/create/{esc(c["id"])}"><i class="mdi mdi-pencil-outline"></i>Edit</a>',
+            '<button class="pt-btn" data-act="persona" title="Make a persona you can play from this character. '
+            'The character stays as they are"><i class="mdi mdi-content-copy"></i>Copy as persona</button>',
             '<button class="pt-btn" data-act="export"><i class="mdi mdi-export-variant"></i>Export</button>',
             share_button(self.app),
         ]
@@ -221,6 +225,8 @@ class ProfileModal:
             self.app.go(start_as(self.app.shell or {}, self.card_id))
         elif which == "scenario":
             ScenarioDialog(self.app, self.data, self.greeting)
+        elif which == "persona":
+            spawn(self._copy_as_persona(act), "copy as persona")
         elif which == "export":
             self._export_menu(act)
         elif which == "share":
@@ -240,6 +246,27 @@ class ProfileModal:
             return
         await self.app.refresh()
         self.app.go(f"chat/{r['session_id']}")
+
+    async def _copy_as_persona(self, button) -> None:
+        button.disabled = True                       # a second click would make a second one
+        try:
+            name = self.data["card"]["name"]
+            r = await People().copy_as_persona(self.card_id)
+            if not failed(r, "copy them") and r.get("exists"):
+                if not await message.confirm(f"You already have a persona made from {name}. Make another copy? The one you "
+                                             "have stays as it is.", title="Copy as persona", ok_text="Make another"):
+                    return
+                r = await People().copy_as_persona(self.card_id, True)
+                failed(r, "copy them")
+            if not r.get("ok"):
+                return
+        finally:
+            button.disabled = False
+        cut = r.get("shortened") or []
+        toast(f"{name} is now a persona too." + (f" Shortened to fit: {', '.join(cut).lower()}." if cut else ""),
+              "success", 9000 if cut else 4000)
+        await self.app.refresh()
+        self.app.go(f"personas/{r['id']}")
 
     def _export_menu(self, button) -> None:
         if self.export_menu is None:

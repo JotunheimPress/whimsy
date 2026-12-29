@@ -56,6 +56,29 @@ def test_adopting_twice_makes_one_persona_and_leaves_the_card_alone(cur, narrati
     assert run(ppl.adopt("gone")) == {"ok": False, "error": "that cast member no longer exists"}
 
 
+def test_a_copy_is_a_persona_of_its_own_and_a_second_is_asked_for_first(cur, narrative_engine):
+    put(cur, corwin(personality="Wry. " * 100, extensions={"whimsy": {"look": {"age": "about forty"}}}))
+    before = json.dumps(narrative_engine.templates[cur.project]["corwin"], sort_keys=True)
+    ppl, players = People(_user=cur.claims), narrative_engine.store("players", cur.project)
+    r = run(ppl.copy_as_persona("corwin"))
+    assert (r["ok"], r["name"], r["shortened"]) == (True, "Corwin", ["Personality"])
+    assert (players[r["id"]]["template_id"], players[r["id"]]["age"]) == ("corwin", "about forty")
+    assert run(ppl.personas())["active"] == r["id"]                                 # their first persona: put in use
+    assert run(ppl.copy_as_persona("corwin")) == {"ok": True, "exists": True} and len(players) == 1
+    again = run(ppl.copy_as_persona("corwin", True))
+    assert again["id"] != r["id"] and len(players) == 2
+    assert run(ppl.personas())["active"] == r["id"]
+    assert json.dumps(narrative_engine.templates[cur.project]["corwin"], sort_keys=True) == before
+    assert run(ppl.copy_as_persona("gone")) == {"ok": False, "error": "that cast member no longer exists"}
+
+
+def test_only_what_did_not_fit_counts_as_shortened():
+    card = corwin(description="{{char}}  woke.\n\n{{user}} is   his nurse.  ")
+    assert adopt.shortened(card, adopt.persona_from_card(card)) == []
+    card = corwin(description="x" * 9000, appearance="y" * 300)
+    assert adopt.shortened(card, adopt.persona_from_card(card)) == ["Appearance", "Background"]
+
+
 def test_an_older_engine_gets_the_message_and_keeps_no_persona(cur, narrative_engine, monkeypatch):
     put(cur, corwin())
     store = narrative_engine.store
