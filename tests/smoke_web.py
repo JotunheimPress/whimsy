@@ -147,6 +147,21 @@ def studio_steps(page) -> None:
     page.wait_for_selector(".pt-prof-head h2", timeout=20_000)
     assert "Edited tagline" in page.inner_text(".pt-prof-head")
     assert page.locator(".pt-greet").count() and "2" in page.inner_text(".pt-prof-sec .pt-swipe")
+
+    # copied as a persona, whose editor opens; a second copy is asked about first
+    page.screenshot(path=str(SHOTS / "profile-actions.png"))
+    page.click('[data-act="persona"]')
+    page.wait_for_selector("#pe-name", timeout=20_000)
+    assert page.input_value("#pe-name") == "Smoke Tester"
+    page.screenshot(path=str(SHOTS / "copied-persona.png"))
+    page.click(".pt-modal [data-close]")
+    page.evaluate(f"location.hash = '#/character/{card_id}'")
+    page.wait_for_selector('[data-act="persona"]', timeout=20_000)
+    page.click('[data-act="persona"]')
+    page.wait_for_selector(".wapyt-msg-dialog", timeout=15_000)
+    page.click(".wapyt-msg-dialog .wapyt-msg-btn:has-text('Cancel')")
+    page.wait_for_function("!document.querySelector('[data-act=\"persona\"]').disabled", timeout=5_000)
+    assert page.evaluate("location.hash") == f"#/character/{card_id}"
     page.keyboard.press("Escape")
 
     # draft: leave with unsaved changes, come back, restore
