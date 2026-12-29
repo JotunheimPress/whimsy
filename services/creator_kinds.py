@@ -432,7 +432,7 @@ def _fit(name: str, options: Dict[str, str]) -> str:
 
 async def _campaign_files(iv, cur) -> Dict[str, Any]:
     from models.schema import OpeningMessage, RelationshipPreset
-    from services import cards as card_store, catalog
+    from services import adopt, cards as card_store, catalog
     v = values(iv)
     notes: List[str] = []
     world = await _ne(catalog.world_whole(cur, (iv.context or {}).get("world_id", "")))
@@ -448,9 +448,12 @@ async def _campaign_files(iv, cur) -> Dict[str, Any]:
     if v.get("player") and not persona_id:
         notes.append(f"No player character called {v['player']}: make one (Personas → Make one with AI), "
                      f"then pick it when you start.")
+    me = await _ne(adopt.played(cur, persona_id))        # the card who they play was made from: not one of the cast as well
     present = []
     for n in v.get("present") or []:
         cid = _fit(n, by_name)
+        if cid and cid == me:
+            continue
         if cid:
             present.append(cid)
         else:
@@ -471,6 +474,8 @@ async def _campaign_files(iv, cur) -> Dict[str, Any]:
         cid = _fit(parts[0], by_name)
         if not cid:
             notes.append(f"How {parts[0]} stands with you is left out: they aren't in the cast.")
+            continue
+        if cid == me:
             continue
         met = not re.search(r"\b(not|never|hasn't|haven't|stranger)\b", " ".join(parts[1:2]).lower())
         relationships[cid] = {"has_met": met, "note": (parts[2] if len(parts) > 2 else parts[1] if len(parts) > 1 else "")[:300]}
@@ -512,7 +517,10 @@ async def _campaign_files(iv, cur) -> Dict[str, Any]:
         initial_state={k: x for k, x in (("relationships", relationships), ("discovered_secret_ids", known),
                                           ("undiscovered_secret_ids", hidden)) if x})
     core = _fit(v["core_ai"], by_name) if v.get("core_ai") else ""
-    if v.get("core_ai") and core not in present:
+    if core and core == me:
+        notes.append(f"{names[core]} is who you play, so they can't be the core AI: left out.")
+        core = ""
+    elif v.get("core_ai") and core not in present:
         notes.append(f"{v['core_ai']} can only be the core AI if they're in the opening scene: left out.")
         core = ""
     return {"scenario.json": preset.model_dump(mode="json"),

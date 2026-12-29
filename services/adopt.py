@@ -38,6 +38,14 @@ def persona_from_card(card: CharacterCard, background: Optional[str] = None) -> 
                    image=card.image, template_id=card.id)
 
 
+async def played(cur, persona_id: str) -> str:
+    """The card this persona was made from, "" for none: in a story they play, that card isn't one of the cast."""
+    from services import catalog
+
+    stored = await catalog.raw(cur, "player", persona_id) if persona_id else None
+    return str((stored or {}).get("template_id") or "")
+
+
 def shortened(card: CharacterCard, made: Persona) -> List[str]:
     """Which of the card's texts didn't fit in the persona, by the persona editor's names for them."""
     def size(text: str) -> int:

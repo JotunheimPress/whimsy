@@ -259,14 +259,15 @@ class People:
                 "worlds": [offered(w) for w in catalog.played(worlds)],
                 "presets": [p.model_dump() for p in found],
                 "characters": characters, "storyteller": await campaign_view.has_storyteller(cur),
-                "personas": [{"id": p.id, "name": p.name} for p in personas]}
+                "personas": [{"id": p.id, "name": p.name, "template_id": p.template_id, "pronouns": p.pronouns}
+                             for p in personas]}
 
     async def save_preset(self, preset_id: str, fields: dict) -> dict:
         from datetime import datetime
 
         from models.schema import RelationshipPreset
         from pydantic import ValidationError
-        from services import cards, catalog
+        from services import adopt, cards, catalog
         from services.card_fields import STYLES, clean_people
         from whimsy_web.present import clean_beats, half_beat, ne_failure
 
@@ -302,6 +303,14 @@ class People:
             # Everyone in the storyline (#90); the cast at the start is always part of it.
             data["members"] = [c for c in dict.fromkeys(list(data.get("members") or []) + data["cast"])
                                if isinstance(c, str) and c in known]
+            joins = data["members"]
+            # Who is played isn't one of the cast, wherever this was saved from. narrative_engine leaves them out of the
+            # story itself, and needs them in the era to know what the others make of them, so they still join that.
+            if me := await adopt.played(cur, data.get("persona_id") or ""):
+                data["cast"], data["members"] = ([c for c in data[k] if c != me] for k in ("cast", "members"))
+                data["leaves_out"] = [x for x in data.get("leaves_out") or [] if x != me]
+                if data.get("character_id") == me:
+                    data["character_id"] = ""
             try:
                 data["starts_on"] = catalog.iso_day(data["starts_on"])
             except ValueError:
@@ -322,7 +331,7 @@ class People:
             if saved is None:
                 return {"ok": False, "error": "that preset no longer exists"}
             if preset.world_id:
-                await catalog.join_world(cur, preset.world_id, preset.members)
+                await catalog.join_world(cur, preset.world_id, joins)
         except Exception as exc:  # noqa: BLE001
             if (failed := ne_failure(exc)) is None:
                 raise

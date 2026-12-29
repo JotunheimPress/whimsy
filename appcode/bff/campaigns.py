@@ -326,6 +326,8 @@ class Campaigns:
         except Exception as exc:  # noqa: BLE001 - the story still shows; only "link a card" has nothing to offer
             _failed(exc)
             library = []
+        me = (player or {}).get("template_id") or ""        # who they play: not a card for someone else in the story
+        cards_in = {m.get("card_id") for m in (view["state"].get("cast") or {}).values() if m.get("role") != "player"}
         faces = {c.id for c in library if has_portrait(c)}
         st = view["state"]
         portraits = {mid: m["card_id"] for mid, m in (st.get("cast") or {}).items() if m.get("card_id") in faces}
@@ -335,7 +337,8 @@ class Campaigns:
         persona = ({"id": player["id"], "name": player.get("name") or "You", "has_image": bool(player.get("image"))}
                    if player else {"id": "", "name": "You", "has_image": False})
         return {"ok": True, **view, "persona": persona, "portraits": portraits, "known": known,
-                "library": sorted(({"id": c.id, "name": c.name} for c in library), key=lambda c: c["name"].lower()),
+                "library": sorted(({"id": c.id, "name": c.name} for c in library
+                                   if c.id != me or me in cards_in), key=lambda c: c["name"].lower()),
                 "checkpoints": saves.get("items") or [], "summary": st.get("session_summary", ""),
                 "options": (view["campaign"].get("options") or {})}
 

@@ -449,6 +449,7 @@ class PresetsView:
                 self.editor = PresetEditor(self, p)
 
 
+from ui.play_as import only_one  # noqa: E402
 from ui.writing_style import read_style, style_box  # noqa: E402
 from ui.scenario_tab import OPENING_KINDS  # noqa: E402 - one set of labels with the campaign's Scenario tab
 
@@ -501,7 +502,7 @@ class PresetEditor:
             '<div class="pt-row2">'
             f'<label>Suggested cast member<select id="pr-char">{opts(view.data.get("characters") or [], self.p.get("character_id"), "anyone")}</select></label>'
             f'<label>Suggested persona<select id="pr-persona">{opts(view.data.get("personas") or [], self.p.get("persona_id"), "any persona")}</select></label>'
-            '</div>'
+            '</div><p class="pt-dim pt-open-tip" id="pr-played" hidden></p>'
             f'<label>Description<textarea id="pr-desc" rows="2">{esc(self.p.get("description") or "")}</textarea></label>'
             + self._world_html(view) + self._pack_html(view)
             + f'<label>Opening note<textarea id="pr-note" rows="2" placeholder="A storm has knocked the power out…">{esc(self.p.get("scenario_note") or "")}</textarea>'
@@ -540,6 +541,7 @@ class PresetEditor:
         self.modal.listeners.on(panel, "change", self._on_member)
         if panel.querySelector("#pr-world"):
             self._show_leave(set(self.p.get("leaves_out") or []))
+        self._show_played()
         box = panel.querySelector("#pr-timeline")
         if box:
             from ui.timeline import TimelineEditor
@@ -554,6 +556,10 @@ class PresetEditor:
         panel = self.modal.panel
         if attr(t, "id") == "pr-world":
             self._show_leave(set())
+            self._show_played()
+            return
+        if attr(t, "id") == "pr-persona":
+            self._show_played()
             return
         if attr(t, "data-leave"):
             for flag in ("data-pmember", "data-pcast") if t.checked else ():
@@ -577,6 +583,27 @@ class PresetEditor:
             if box:
                 box.checked = False
 
+    def _show_played(self) -> None:
+        """Someone from the cast who is the player's persona isn't offered as cast as well. Their ticks are only hidden, so
+        another persona brings them back; People.save_preset leaves them out."""
+        panel = self.modal.panel
+        pid = str(panel.querySelector("#pr-persona").value)
+        me = next((p for p in self.view.data.get("personas") or [] if p["id"] == pid), {})
+        card = me.get("template_id") or ""
+        note = panel.querySelector("#pr-played")
+        note.hidden = not card
+        note.textContent = only_one(me["name"], me.get("pronouns") or "") if card else ""
+        for flag in ("data-member", "data-leave-row"):
+            for row in panel.querySelectorAll(f"[{flag}]"):
+                row.hidden = attr(row, flag) == card
+        chars = panel.querySelector("#pr-char")
+        for o in chars.options:
+            o.hidden = o.disabled = bool(card) and str(o.value) == card
+        if card and str(chars.value) == card:
+            chars.value = ""
+        if panel.querySelector("#pr-leave"):
+            self._count_leave()
+
     def _world_html(self, view) -> str:
         """For RPG campaigns: the world this scenario belongs to, where and when it starts,
         and who is there at the start. Plain scenario chats ignore all of it."""
@@ -590,7 +617,7 @@ class PresetEditor:
         cast = set(self.p.get("cast") or [])
         members = set(self.p.get("members") or []) | cast
         boxes = "".join(
-            f'<div class="pt-member-row"><span>{esc(c["name"])}</span>'
+            f'<div class="pt-member-row" data-member="{esc(c["id"])}"><span>{esc(c["name"])}</span>'
             f'<label class="pt-check"><input type="checkbox" data-pmember="{esc(c["id"])}"'
             f'{" checked" if c["id"] in members else ""}>In this storyline</label>'
             f'<label class="pt-check"><input type="checkbox" data-pcast="{esc(c["id"])}"'
@@ -641,7 +668,7 @@ class PresetEditor:
                   ("Events", [(e["id"], f'{e["name"]} ({e["on"]})') for e in w.get("events") or []])]
         panel.querySelector("#pr-leave-list").innerHTML = "".join(
             f'<p class="pt-dim">{title}</p><div class="pt-checks">' + "".join(
-                f'<label class="pt-check plain"><input type="checkbox" data-leave="{esc(i)}"{" checked" if i in ticked else ""}>'
+                f'<label class="pt-check plain" data-leave-row="{esc(i)}"><input type="checkbox" data-leave="{esc(i)}"{" checked" if i in ticked else ""}>'
                 f'{esc(name)}</label>' for i, name in items) + '</div>'
             for title, items in groups if items) or '<p class="pt-dim">This era has nothing to leave out yet.</p>'
         panel.querySelector("#pr-starts-tip").textContent = (
@@ -650,7 +677,8 @@ class PresetEditor:
         self._count_leave()
 
     def _left_out(self) -> list:
-        return [attr(b, "data-leave") for b in self.modal.panel.querySelectorAll("[data-leave]") if b.checked]
+        return [attr(b, "data-leave") for b in self.modal.panel.querySelectorAll("[data-leave]")
+                if b.checked and not b.closest("[data-leave-row]").hidden]
 
     def _count_leave(self) -> None:
         self.modal.panel.querySelector("#pr-leave summary").textContent = (

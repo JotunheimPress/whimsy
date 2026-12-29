@@ -416,6 +416,43 @@ def cast_search_steps(page) -> None:
                            timeout=10_000)
 
 
+def played_steps(page) -> None:
+    """Someone in Smoke World's cast is copied as a persona: the campaign editor stops offering them as cast while that
+    persona is picked, and offers them again, ticks kept, for anyone. Deletes the persona."""
+    page.evaluate("location.hash = '#/worlds'")
+    page.wait_for_selector(".pt-era:has(h3:text-is('Smoke World')) [data-camp-in]", timeout=20_000)
+    era = page.get_attribute(".pt-era:has(h3:text-is('Smoke World')) [data-camp-in]", "data-camp-in")
+    page.evaluate(f"location.hash = '#/presets/new/{era}'")
+    page.wait_for_selector("[data-leave-row]", state="attached", timeout=20_000)
+    card = page.get_attribute("[data-leave-row]", "data-leave-row")          # its cast comes first
+    page.click(".pt-modal [data-close] >> nth=0")
+    page.evaluate(f"location.hash = '#/character/{card}'")
+    page.click('[data-act="persona"]', timeout=20_000)
+    page.wait_for_selector("#pe-name", timeout=20_000)
+    pid = page.evaluate("location.hash").split("/")[2]
+    page.click(".pt-modal [data-close]")
+
+    page.evaluate(f"location.hash = '#/presets/new/{era}'")
+    page.wait_for_selector("#pr-name", timeout=20_000)
+    row, leave = f'[data-member="{card}"]', f'[data-leave-row="{card}"]'
+    page.locator("#pr-leave").evaluate("e => { e.open = true }")
+    page.check(f'[data-pcast="{card}"]')
+    page.select_option("#pr-char", card)
+    page.select_option("#pr-persona", pid)
+    assert not page.is_visible(row) and not page.is_visible(leave) and page.input_value("#pr-char") == ""
+    assert "stays out of the story" in page.inner_text("#pr-played")
+    page.locator("#pr-played").scroll_into_view_if_needed()
+    page.screenshot(path=str(SHOTS / "played-persona.png"))
+    page.select_option("#pr-persona", "")
+    assert page.is_visible(row) and page.is_visible(leave) and page.is_checked(f'[data-pcast="{card}"]')
+    assert not page.is_visible("#pr-played")
+    page.click(".pt-modal [data-close] >> nth=0")
+    page.evaluate(f"location.hash = '#/personas/{pid}'")
+    page.click(".pt-modal [data-delete]", timeout=20_000)
+    _confirm(page, "Delete")
+    page.wait_for_selector("#pe-name", state="detached", timeout=10_000)
+
+
 def adventure_steps(page) -> None:
     """A campaign written in Smoke World is made into a pack without a persona, exported, and imported again: a copy of the
     world and the campaign, ending in the wizard. Deletes the copies and the campaign."""
@@ -578,6 +615,7 @@ def campaign_steps(page) -> None:
     page.fill("#cg-pin", "Smoke point")
     page.click("[data-pin]")
     page.wait_for_selector("#cg-side-body .pt-save:has-text('Smoke point')", timeout=10_000)
+    played_steps(page)
     adventure_steps(page)
     page.evaluate("location.hash = '#/campaigns'")
     page.wait_for_selector(".pt-crow:has-text('Smoke Campaign') [data-del]", timeout=20_000)

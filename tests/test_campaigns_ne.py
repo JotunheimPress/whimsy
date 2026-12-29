@@ -125,6 +125,12 @@ def test_open_gives_the_page_its_shapes_with_whimsys_names(harbor, narrative_eng
     assert o["known"] == [{"id": "vault", "name": "The vault", "content": "Below."}]   # public facts aren't "found"
     assert [c["revision"] for c in o["checkpoints"]] == [1]
     assert {c["name"] for c in o["library"]} == {"Mara Vell", "Old Tom"}
+    me = narrative_engine.store("players", cur.project)[persona.id]
+    me["template_id"] = tom.id                                    # in the story as himself already: still listed
+    assert {c["name"] for c in run(b.open(cid))["library"]} == {"Mara Vell", "Old Tom"}
+    narrative_engine.campaigns.store(cur.project)[cid]["state"]["cast"].pop(f"m-{tom.id}")
+    assert {c["name"] for c in run(b.open(cid))["library"]} == {"Mara Vell"}      # who you play is nobody else's card
+    me["template_id"] = ""
     assert o["options"] == {"reply_length": "", "guard": True, "story": "off", "story_want": ""}
     assert narrative_engine.calls("GET", f"/campaigns/{cid}/export")[0].url.params.get("secrets") is None
     gone = run(b.open("nope"))

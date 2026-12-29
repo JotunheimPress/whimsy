@@ -880,6 +880,7 @@ textarea.pt-prompt { width: 100%; box-sizing: border-box; resize: vertical; }
 .pt-member-scen { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0 26px; }
 /* Scenario editor: who is in the storyline and who is there at the start (#90) */
 .pt-member-list { display: flex; flex-direction: column; gap: 4px; }
+.pt-member-row[hidden], .pt-form .pt-check.plain[hidden] { display: none; }
 .pt-member-row { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center;
   padding: 4px 0; border-bottom: 1px solid var(--line); }
 @media (max-width: 520px) { .pt-member-row { grid-template-columns: 1fr; gap: 2px; } }
