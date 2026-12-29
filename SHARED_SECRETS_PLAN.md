@@ -1,0 +1,66 @@
+# Writing down a shared secret
+
+Status: approved 2026-12-29 (owner)
+
+A player can write down a secret their character shares with others: the truth, who knows it, and the cover story.
+The service then keeps everyone else from knowing or hinting at it. How it does that is in narrative_engine's
+`SHARED_SECRETS_PLAN.md` (D-1 to D-10 there); this plan is only what the player sees.
+
+## Today
+- Lore entries are edited in `appcode/ui/worlds.py`, with "who knows it" from `VISIBILITY` and a list of characters.
+  Nothing says that those who know must hide it, or what they say instead.
+- `services/campaign_view.py` reads a turn's stream: `text`, `retry`, `update`, `done`, `error`. Text appears as it
+  is written.
+
+## Decisions
+- **D-1: "Shared secrets" is its own short form,** on a world and on a scenario, not another setting on a lore
+  entry. Fields: "The truth", "Who knows it" (characters, the player's own included), "What they say instead",
+  "Words that give it away". It is saved as a lore entry with `guarded` and `cover`. (Claude)
+- **D-2: Words that give it away are required, at least one,** since the service leaves out sentences by them.
+  The form suggests some from the truth; the player can change them. (Claude)
+- **D-3: While a guarded turn is written, the page shows "{name} is answering…"** from the `writing` event, and each
+  character's part appears when it is ready. (Claude)
+- **D-4: In play, "Let them in on it"** beside a secret lets the player choose who learns it (the service's `tell`).
+  (Claude)
+
+## Open questions
+None.
+
+## Steps
+### [ ] S-1: A shared secret can be written, changed and removed
+- Files: `appcode/ui/worlds.py`, `appcode/ui/scenario_tab.py`, `services/ne_client.py`,
+  `whimsy_web/assets/help.html`, tests
+- Check: the test suite, with a round trip of every field; the form refuses an empty list of words, saying why; a
+  secret stays out of what a player whose character doesn't know it can open; a browser run writes one and reads it back.
+- Needs: narrative_engine S-1
+- Ticket:
+
+### [ ] S-2: The page shows who is answering
+- Files: `services/campaign_view.py`, the campaign page, tests
+- Check: tests for the `writing` event, for a stream without one (as today), and for stopping halfway; a browser run.
+- Needs: narrative_engine S-4
+- Ticket:
+
+### [ ] S-3: The player can let someone in on it
+- Files: the campaign page, `services/ne_client.py`, tests
+- Check: after it, that character is listed as knowing; a refusal is shown in plain words.
+- Needs: S-1, narrative_engine S-5
+- Ticket:
+
+### [ ] S-4: Live (changes a running service: ask first)
+- What: tag a rollback image, then rebuild, after narrative_engine's S-7. Start it with `WHIMSY_NPC_MAKER=on`, as it runs now.
+- Undo: the rollback image, started the same way.
+- Check: health answers, the sign-in page loads, and the owner writes a secret and plays one turn.
+- Needs: S-1 to S-3
+- Ticket:
+
+## Likely failures
+1. The words are too common ("father") and strip harmless text → the form warns on words found in more than 5
+   sentences of the world's sheets → S-1.
+2. An older service doesn't know the fields → the form isn't shown → S-1.
+3. A guarded turn is slow and looks stuck → "{name} is answering…" → S-2.
+
+## Not doing
+- Finding secrets in existing sheets and offering to move them.
+
+## Decided while building
