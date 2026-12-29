@@ -450,6 +450,7 @@ class PresetsView:
 
 
 from ui.play_as import only_one  # noqa: E402
+from ui.rating_text import HINT, RATINGS  # noqa: E402
 from ui.writing_style import read_style, style_box  # noqa: E402
 from ui.scenario_tab import OPENING_KINDS  # noqa: E402 - one set of labels with the campaign's Scenario tab
 
@@ -495,6 +496,8 @@ class PresetEditor:
         styles = "".join(f'<option value="{v}"{" selected" if v == cur_style else ""}>{t}</option>'
                          for v, t in (("", "The character's default style"), ("chat", "Chat style"),
                                       ("story", "Story style")))
+        ratings = "".join(f'<option value="{v}"{" selected" if v == (self.p.get("content_rating") or "") else ""}>{t}</option>'
+                          for v, t in RATINGS)
         self.modal = Modal(
             '<div class="pt-form pt-pad">'
             f'<h2>{("New campaign" if campaign else "New preset") if new else "Edit " + esc(self.p.get("name"))}</h2>'
@@ -513,6 +516,8 @@ class PresetEditor:
             f'<div class="pt-rep" id="pr-opening">{"".join(_opening_row(o) for o in self.p.get("opening") or [])}</div>'
             '<button class="pt-btn small" data-add-open="1"><i class="mdi mdi-plus"></i>Add an opening message</button>'
             f'<label>Starts in<select id="pr-style">{styles}</select></label>'
+            f'<label>Content rating<select id="pr-rating">{ratings}</select></label>'
+            f'<p class="pt-dim pt-open-tip">{HINT}</p>'
             '<h3 class="pt-sub">Scene buttons <small>shown while this is played, after the built-in and the '
             'character\'s own, up to six</small></h3>'
             '<p class="pt-dim pt-open-tip">"Put in the box" lets you finish it first: write <code>&lt;who&gt;</code> '
@@ -777,6 +782,7 @@ class PresetEditor:
                               for row in panel.querySelectorAll('[data-rep="opening"]')
                               if str(row.querySelector("[data-open-text]").value).strip()],
                   "style": str(panel.querySelector("#pr-style").value),
+                  "content_rating": str(panel.querySelector("#pr-rating").value),
                   "scene_beats": read_beats(panel),
                   "people": read_people(panel),
                   "lore": [e for e in read_lore(panel, self.lore) if e["content"].strip()]}

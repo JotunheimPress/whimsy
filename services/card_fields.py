@@ -28,6 +28,16 @@ REPLY_LENGTHS = {
 }
 
 
+CONTENT_RATINGS = ("g", "pg", "pg13", "r", "")         # narrative_engine's campaign/ratings.py; "" is no limit
+
+
+def card_rating(card) -> str:
+    """The card's own content rating (extensions.whimsy.content_rating)."""
+    ext = (getattr(card, "extensions", None) or {}).get("whimsy") or {}
+    v = ext.get("content_rating") if isinstance(ext, dict) else ""
+    return v if v in CONTENT_RATINGS else ""
+
+
 def card_writing(card) -> dict:
     """The card's writing defaults, cleaned: {reply_length, start_style}."""
     ext = (getattr(card, "extensions", None) or {}).get("whimsy") or {}

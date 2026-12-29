@@ -11,7 +11,7 @@ from pytincture.dataclass import backend_for_frontend
 PERSONA_FIELDS = ("name", "title", "pronouns", "description", "background", "appearance",
                   "writing_style", "is_default", "age", "origin", "family", "personality",
                   "abilities", "limitations", "secrets", "control", "guard")
-PRESET_FIELDS = ("name", "description", "character_id", "persona_id", "scenario_note", "opening",
+PRESET_FIELDS = ("name", "description", "character_id", "persona_id", "scenario_note", "opening", "content_rating",
                  "lore", "style", "scene_beats", "people",
                  "power_dynamic", "social_acceptance", "affection", "trust", "attraction",
                  "tension", "emotional_intimacy", "physical_willingness",

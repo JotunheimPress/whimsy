@@ -142,6 +142,9 @@ def studio_steps(page) -> None:
 
     # edit + save: back on the profile, which shows it
     page.fill('[data-f="creator_notes"]', "Edited tagline")
+    page.select_option('[data-f="w_content_rating"]', "pg13")
+    page.locator("#sec-context").scroll_into_view_if_needed()
+    page.screenshot(path=str(SHOTS / "content-rating.png"))
     page.click('[data-act="save"]')
     page.wait_for_function(f"location.hash === '#/character/{card_id}'", timeout=15_000)
     page.wait_for_selector(".pt-prof-head h2", timeout=20_000)
@@ -167,6 +170,7 @@ def studio_steps(page) -> None:
     # draft: leave with unsaved changes, come back, restore
     page.evaluate(f"location.hash = '#/create/{card_id}'")
     page.wait_for_selector('[data-f="name"]', timeout=20_000)
+    assert page.input_value('[data-f="w_content_rating"]') == "pg13"
     page.fill('[data-f="personality"]', "unsaved draft text")
     page.evaluate("location.hash = '#/discover'")
     page.wait_for_timeout(500)
@@ -291,6 +295,9 @@ def phase5_steps(page) -> None:
     page.wait_for_selector("[data-new]", timeout=20_000)
     page.click("[data-new]")
     page.fill("#pr-name", "Smoke Preset")
+    page.select_option("#pr-rating", "pg")
+    page.locator("#pr-rating").scroll_into_view_if_needed()
+    page.screenshot(path=str(SHOTS / "campaign-rating.png"))
     page.fill("#pr-note", "The test begins.")
     page.eval_on_selector('[data-key="trust"]', "el => { el.value = 40; el.dispatchEvent(new Event('input', {bubbles: true})); }")
     page.screenshot(path=str(SHOTS / "preset-editor.png"))
@@ -302,7 +309,7 @@ def phase5_steps(page) -> None:
     page.evaluate("location.hash = '#/settings'")                 # #/presets/<id> opens its editor (S-4)
     page.wait_for_selector('[data-s="recall_enabled"]', timeout=20_000)
     page.evaluate(f"location.hash = '#/presets/{pid}'")
-    page.wait_for_function("document.querySelector('#pr-name') && document.querySelector('#pr-name').value === 'Smoke Preset'",
+    page.wait_for_function("document.querySelector('#pr-name') && document.querySelector('#pr-name').value === 'Smoke Preset' && document.querySelector('#pr-rating').value === 'pg'",
                            timeout=20_000)
     page.click(".pt-modal [data-close]")
     page.evaluate("location.hash = '#/presets'")

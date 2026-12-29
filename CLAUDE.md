@@ -205,6 +205,9 @@ data/u/<uid>/creators/  # Create with AI's interviews
 
 ## Whimsy's own features
 
+- **Content rating**: `extensions.whimsy.content_rating` on a card (the Studio's `w_content_rating`) and `content_rating` on a
+  campaign or one-off scene, worded in `appcode/ui/rating_text.py`. narrative_engine applies it (its `campaign/ratings.py`), to
+  adults only; its rule for under-18s stands whatever the rating.
 - **Create with AI** (#61–#65, S-9): `services/creator.py`, the page `appcode/ui/creator.py` at `#/create-ai`, handlers in
   `main.py`, interviews in `data/u/<uid>/creators/`. A guided interview, one question at a time about a kind's checklist
   (`Kind`: aspects + `generate` / `check` / `do_import`), with suggested answers, You decide, Skip, hand edits, source

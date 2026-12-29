@@ -29,6 +29,7 @@ from bff.studio import Studio
 from ui.common import (Listeners, character_deleted, ago, attr, avatar_html, beat_row, by_id, closest, csrf_token,
                        download_html, esc, failed, full_size, lore_row, person_row, portrait_url, read_beats, read_lore,
                        read_people, spawn, toast, waiting)
+from ui.rating_text import HINT, RATINGS
 from ui.style_pick import still_there, style_name, style_options
 
 
@@ -331,6 +332,7 @@ class StudioView:
             '<label class="pt-field"><span>Social acceptance · <b id="st-social-val">' + f"{social:g}" + '</b></span>'
             f'<input type="range" data-f="social_acceptance" min="0" max="100" step="5" value="{social:g}">'
             '<small>0 = taboo or stigmatised · 100 = fully accepted.</small></label>'
+            + self._sel("Content rating", "w_content_rating", RATINGS, c.get("w_content_rating") or "", HINT) +
             '</div></section>')
         # --- lorebook
         sec.append(

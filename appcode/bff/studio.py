@@ -46,6 +46,7 @@ class Studio:
         """A card for editing (blank for a new one) plus the pickers' options."""
         from models.schema import CharacterCard
         from services import cards
+        from services.card_fields import card_rating
         from whimsy_web.present import ne_failure, scene_beats, starters, writing
         from services.card_fields import card_people
 
@@ -66,6 +67,7 @@ class Studio:
         data["people"] = card_people(card)
         w = writing(card)
         data["w_reply_length"], data["w_start_style"] = w["reply_length"], w["start_style"]
+        data["w_content_rating"] = card_rating(card)
         data["has_portrait"] = bool(card.image)
         from services import npc_looks, npc_move
         data["npc_maker"] = npc_move.on_npc_maker(cur.user.id, cur.project)   # Looks, portraits (PORTRAIT_PARITY S-2)
@@ -159,6 +161,21 @@ class Studio:
             settings["writing"] = {"reply_length": length, "start_style": start}
             ext["whimsy"] = settings
             data["extensions"] = ext
+        if "w_content_rating" in (fields or {}):
+            from services.card_fields import CONTENT_RATINGS
+
+            rating = str(fields["w_content_rating"] or "")
+            if rating not in CONTENT_RATINGS:
+                return {"ok": False, "error": "unknown content rating", "field": "w_content_rating"}
+            ext = dict(data.get("extensions") or {})
+            settings = {k: v for k, v in (ext.get("whimsy") or {}).items() if k != "content_rating"}
+            if rating:
+                settings["content_rating"] = rating
+            if settings:
+                ext["whimsy"] = settings
+            else:
+                ext.pop("whimsy", None)
+            data["extensions"] = ext
         if scene_beats is not None:
             from services.card_fields import SCENE_BEAT_MAX
 
@@ -221,6 +238,7 @@ class Studio:
         import asyncio
 
         import main
+        from services.card_fields import card_rating
         from whimsy_web.present import scene_beats, starters, writing
         from services import card_convert
 
@@ -258,6 +276,7 @@ class Studio:
         data["people"] = card_people(card)
         w = writing(card)
         data["w_reply_length"], data["w_start_style"] = w["reply_length"], w["start_style"]
+        data["w_content_rating"] = card_rating(card)
         data["has_portrait"] = False
         yield {"done": True, "card": data, "source": source}
 

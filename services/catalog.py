@@ -39,7 +39,7 @@ WORLD_FIELDS = ("seed_id", "name", "description", "rules", "narrator_guidance", 
                 "kind", "builds_on", "starts", "ends", "timeline", "extra", "created_at", "updated_at")
 SCENARIO_FIELDS = ("world_id", "seed_id", "name", "description", "start_date", "start_location", "cast",
                    "members", "people", "opening", "initial_state", "story", "starts_on", "timeline",
-                   "rules", "narrator_guidance", "writing_style", "writing_style_off", "leaves_out", "created_at", "updated_at")
+                   "rules", "narrator_guidance", "writing_style", "writing_style_off", "content_rating", "leaves_out", "created_at", "updated_at")
 TIMELINE_MAX = 200                                       # narrative_engine's models.TIMELINE_MAX
 TARGET_OUT = {"her": "core", "me": "player"}
 TARGET_IN = {v: k for k, v in TARGET_OUT.items()}

@@ -91,6 +91,7 @@ class RelationshipPreset(BaseModel):
     narrator_guidance: str = ""
     writing_style: str = ""              # as a World's; this story's own comes before it
     writing_style_off: bool = False
+    content_rating: str = ""             # the most that happens between adults: g, pg, pg13, r; "" no limit
     leaves_out: List[str] = []           # ids of the world's cast, lore and events this story does without
     start_location: str = ""
     cast: List[str] = []                 # card ids of the NPCs present at the start
