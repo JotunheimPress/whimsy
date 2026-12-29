@@ -330,6 +330,19 @@ def test_a_campaign_becomes_a_scenario_with_ids_from_the_world(cur, narrative_en
     assert narrative_engine.store("scenarios", cur.project) == {}            # nothing saved by a check
 
 
+def test_a_campaign_played_as_one_of_the_cast_leaves_them_out_of_it(cur, narrative_engine):
+    from services import adopt
+    world, mara, tom, wren = _harbor(cur)
+    me = run(adopt.adopt(cur, mara.id))
+    files = maybe(creator_kinds.CAMPAIGN.generate(_campaign_interview(cur, world, **{**ARRIVAL, "player": "Mara Vell"}), cur))
+    sc = files["scenario.json"]
+    assert sc["persona_id"] == me.id and sc["cast"] == sc["members"] == [tom.id]
+    assert list(sc["initial_state"]["relationships"]) == [tom.id]
+    assert "Mara" not in " ".join(p["name"] for p in sc["people"])
+    assert files["_context"]["core_ai"] == ""
+    assert "Mara Vell is who you play, so they can't be the core AI: left out." in files["_context"]["notes"]
+
+
 def test_import_starts_the_campaign_with_its_core_ai(cur, narrative_engine):
     ne = narrative_engine
     world, mara, tom, wren = _harbor(cur)

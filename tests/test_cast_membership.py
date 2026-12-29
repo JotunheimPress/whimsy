@@ -94,6 +94,25 @@ def test_the_scenario_editor_saves_both_lists_and_its_members_join_the_world(cur
     assert x["merlin"].id in _nw(cur, x["amber"]).cast                          # joined the world
 
 
+def test_whoever_is_played_is_not_in_the_campaigns_cast_but_still_in_its_era(cur):  # noqa: F811
+    x = _amber(cur)
+    people = People(_user=cur.claims)
+    me = run(people.copy_as_persona(x["merlin"].id))["id"]
+    fields = {"name": "The Pattern", "world_id": x["amber"].id, "character_id": x["merlin"].id, "persona_id": me,
+              "members": [x["merlin"].id, x["corwin"].id], "cast": [x["merlin"].id, x["random"].id]}
+    assert run(people.save_preset(x["pattern"].id, fields))["ok"]
+    sc = _nsc(cur, x["pattern"])
+    assert sc.cast == [x["random"].id] and set(sc.members) == {x["corwin"].id, x["random"].id}
+    assert (sc.character_id or "", sc.persona_id) == ("", me)
+    assert x["merlin"].id in _nw(cur, x["amber"]).cast                          # the engine finds who they play there
+    assert run(people.save_preset(x["pattern"].id, {"leaves_out": [x["merlin"].id]}))["ok"]
+    assert _nsc(cur, x["pattern"]).leaves_out == []
+    assert run(people.save_preset(x["pattern"].id, {**fields, "persona_id": ""}))["ok"]   # nobody's: they are cast again
+    assert set(_nsc(cur, x["pattern"]).cast) == {x["merlin"].id, x["random"].id}
+    shown, = [p for p in run(people.presets())["personas"] if p["id"] == me]
+    assert shown["template_id"] == x["merlin"].id
+
+
 def test_the_shell_carries_what_the_cast_screen_filters_by(cur):  # noqa: F811
     x = _amber(cur)
     shell = run(Shell(_user=cur.claims).shell())
