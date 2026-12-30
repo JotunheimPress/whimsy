@@ -27,13 +27,16 @@ The service then keeps everyone else from knowing or hinting at it. How it does 
 None.
 
 ## Steps
-### [ ] S-1: A shared secret can be written, changed and removed
+### [x] S-1: A shared secret can be written, changed and removed
 - Files: `appcode/ui/worlds.py`, `appcode/ui/scenario_tab.py`, `services/ne_client.py`,
   `whimsy_web/assets/help.html`, tests
 - Check: the test suite, with a round trip of every field; the form refuses an empty list of words, saying why; a
   secret stays out of what a player whose character doesn't know it can open; a browser run writes one and reads it back.
 - Needs: narrative_engine S-1
 - Ticket: #42
+- Done 2026-12-30: the whole suite → 697 passed, 1 skipped; 18 deliberate breakages, all caught. In a browser on a
+  scratch narrative_engine: a secret written, refused without words, read back and removed, on an era and on a campaign,
+  no console errors; a save that changes nothing keeps every field; the playthrough's Campaign tab hides it.
 
 ### [ ] S-2: The page shows who is answering
 - Files: `services/campaign_view.py`, the campaign page, tests
@@ -63,3 +66,10 @@ None.
 - Finding secrets in existing sheets and offering to move them.
 
 ## Decided while building
+- **D-5: A secret has a name too,** beside D-1's four fields: the notes, the "leave out" list and the refusals need
+  something to call it. Cost if wrong: one more box. (Claude)
+- **D-6: Whether the service keeps shared secrets is read from its published schema** (`/openapi.json`), since an older
+  one takes the fields and drops them without a word. When it can't tell, the form is hidden and what is stored stays. (Claude)
+- **D-7: Also refused:** a secret nobody knows, one without the truth, and a word under 3 letters, which would be found in
+  nearly every sentence. A word in more than 5 sentences is only warned about. (Claude)
+- **D-8: On a campaign the form shows only when it is in an era.** A chat has nobody to keep a secret from. (Claude)

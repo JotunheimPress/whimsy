@@ -101,6 +101,13 @@ async def has_eras(cur) -> bool:
     return await _has(cur, "campaign_timeline")
 
 
+async def has_secrets(cur) -> bool:
+    """Whether it keeps a shared secret from those who don't know it (SHARED_SECRETS_PLAN.md S-1)."""
+    from services import ne_client
+
+    return await ne_client.keeps_secrets()
+
+
 async def _has(cur, route: str) -> bool:
     """Whether this narrative_engine has a campaign's route, so what needs it is only offered where it does
     something. Asked of a campaign that can't exist: an engine with the route refuses it with its own
@@ -207,6 +214,7 @@ def scenario_page(sc: Optional[Dict[str, Any]], names: Dict[str, str], secrets: 
                        for p in sc.get("people") or [] if isinstance(p, dict)],
             "opening": [{"kind": o.get("kind", "narrator"), "text": o.get("text", "")} for o in shown_open],
             "lore": [{"name": e.get("name") or e.get("id", ""), "content": e.get("content", ""),
-                      "visibility": e.get("visibility", "public")} for e in shown_lore],
+                      "visibility": "shared secret" if e.get("guarded") else e.get("visibility", "public")}
+                     for e in shown_lore],
             "setup_hidden": int(sc.get("setup_hidden", len(opening) - len(shown_open))),
             "lore_hidden": int(sc.get("lore_hidden", len(lore) - len(shown_lore)))}

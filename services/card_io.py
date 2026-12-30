@@ -77,7 +77,7 @@ def _book_from_spec(d: Dict[str, Any] | None) -> CharacterBook | None:
 
 # LorebookEntry fields the V2/V3 spec doesn't have (the spec's own `id` is a number).
 # They travel in the entry's extensions.whimsy and come back on import.
-LORE_EXT_FIELDS = ("id", "tags", "visibility", "access", "min_stage")
+LORE_EXT_FIELDS = ("id", "tags", "visibility", "access", "min_stage", "guarded", "cover")
 
 
 def entry_to_spec(e: LorebookEntry) -> Dict[str, Any]:
@@ -88,7 +88,7 @@ def entry_to_spec(e: LorebookEntry) -> Dict[str, Any]:
     ext.pop("_st", None)                            # a World Info file's own keys: not card keys
     if out.get("case_sensitive") and "case_sensitive" not in ext:
         ext["case_sensitive"] = True                # where SillyTavern reads it (convertCharacterBook)
-    ext["whimsy"] = {**(ext.get("whimsy") or {}), **{k: v for k, v in ours.items() if v not in ("", [], None)}}
+    ext["whimsy"] = {**(ext.get("whimsy") or {}), **{k: v for k, v in ours.items() if v not in ("", [], None, False)}}
     out["extensions"] = ext
     for k, v in unmapped.items():
         out.setdefault(k, v)

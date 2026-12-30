@@ -153,6 +153,27 @@ async def health() -> Dict[str, Any]:
     raise ServiceDown(DOWN)
 
 
+_guards: set = set()               # the narrative_engines seen to keep shared secrets
+
+
+async def keeps_secrets() -> bool:
+    """Whether its lore entries have `guarded` (narrative_engine's SHARED_SECRETS_PLAN.md S-1), by its own published
+    schema: an older one takes the field and drops it, so it can't be asked by trying. Remembered once it is so."""
+    if base_url() in _guards and _transport is None:
+        return True
+    try:
+        async with _client() as c:
+            r = await c.get("/openapi.json")
+        schemas = r.json()["components"]["schemas"]
+        has = r.status_code == 200 and any("guarded" in (v.get("properties") or {}) for k, v in schemas.items()
+                                           if k.startswith("LoreEntry"))
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+        return False                                       # a hidden form is no loss: what is stored stays
+    if has:
+        _guards.add(base_url())
+    return has
+
+
 async def _sse(lines: AsyncIterator[str]) -> AsyncIterator[Tuple[str, Any]]:
     """SSE lines → (event, data). A blank line ends an event. A `:` line (keep-alive) is a comment: its field
     name is empty, so it is passed over with any other field but `event` and `data`."""

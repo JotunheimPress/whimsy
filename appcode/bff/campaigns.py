@@ -526,7 +526,29 @@ class Campaigns:
         # `campaigns`: each era's, to play, go on with, or name when they must be deleted first (D-10). `eras`: whether
         # this narrative_engine has settings (WORLD_ERAS_PLAN.md S-2).
         return {"ok": True, "worlds": [{**w.model_dump(), "campaigns": scenarios.get(w.id, [])} for w in worlds],
-                "characters": characters, "personas": [{"id": p.id, "name": p.name} for p in personas], "eras": eras}
+                "characters": characters, "personas": [{"id": p.id, "name": p.name} for p in personas], "eras": eras,
+                "secrets": await campaign_view.has_secrets(cur)}
+
+    async def secret_words(self, world_id: str, truth: str, cover: str = "", words: list | None = None) -> dict:
+        """For a shared secret's form (SHARED_SECRETS_PLAN.md D-2): `suggested`, words of the truth that mark it, and
+        `common`, those of `words` that many sentences of the world and its cast's sheets have, `[{word, count}]`."""
+        from services import cards, catalog, secret_words
+
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        try:
+            w = await catalog.world_whole(cur, world_id) if world_id else None
+            everyone, personas = await cards.every(cur), await catalog.personas(cur)
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        texts = []
+        if w is not None:
+            texts = [w.description, w.rules, w.narrator_guidance, *(e.content for e in w.lore if not e.guarded)]
+            texts += [t for c in everyone if c.id in w.cast for t in (c.description, c.personality, c.scenario)]
+        names = [x.name for x in (*everyone, *personas)]
+        return {"ok": True, "suggested": secret_words.suggest(truth or "", cover or "", names, texts),
+                "common": secret_words.common([str(x) for x in words or []], texts)}
 
     async def save_world(self, world_id: str, fields: dict) -> dict:
         """Create (no id) or update a world from the editor's fields. Fields the editor
@@ -535,7 +557,7 @@ class Campaigns:
 
         from models.schema import World
         from pydantic import ValidationError
-        from services import catalog
+        from services import catalog, secret_words
         from whimsy_web.present import ne_failure
 
         cur = await self._cur()
@@ -554,6 +576,8 @@ class Campaigns:
                     data[key] = fields[key]
             if not str(data.get("name") or "").strip():
                 return {"ok": False, "error": "it needs a name", "field": "name"}
+            if "lore" in (fields or {}) and (why := secret_words.wrong(data["lore"])):
+                return {"ok": False, "error": why, "field": "secrets"}
             for key in ("starts", "ends"):
                 try:
                     data[key] = catalog.iso_day(data[key])
