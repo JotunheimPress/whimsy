@@ -259,6 +259,7 @@ class People:
                 "worlds": [offered(w) for w in catalog.played(worlds)],
                 "presets": [p.model_dump() for p in found],
                 "characters": characters, "storyteller": await campaign_view.has_storyteller(cur),
+                "secrets": await campaign_view.has_secrets(cur),
                 "personas": [{"id": p.id, "name": p.name, "template_id": p.template_id, "pronouns": p.pronouns}
                              for p in personas]}
 
@@ -267,7 +268,7 @@ class People:
 
         from models.schema import RelationshipPreset
         from pydantic import ValidationError
-        from services import adopt, cards, catalog
+        from services import adopt, cards, catalog, secret_words
         from services.card_fields import STYLES, clean_people
         from whimsy_web.present import clean_beats, half_beat, ne_failure
 
@@ -287,6 +288,8 @@ class People:
                 return {"ok": False, "error": "a preset needs a name", "field": "name"}
             if data.get("style") not in ("",) + STYLES:
                 return {"ok": False, "error": "unknown style", "field": "style"}
+            if "lore" in (fields or {}) and (why := secret_words.wrong(data["lore"])):
+                return {"ok": False, "error": why, "field": "secrets"}
             if half_beat(data.get("scene_beats")):
                 return {"ok": False, "field": "scene_beats",
                         "error": "each scene button needs both a label and what happens"}

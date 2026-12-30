@@ -15,6 +15,7 @@ from wapyt import message
 from bff.campaigns import Campaigns
 from ui.common import Listeners, Modal, attr, closest, download_json, esc, failed, spawn, toast
 from ui.hub_share import ShareDialog, share_button
+from ui.shared_secrets import SecretsEditor, people_of, split
 from ui.timeline import TimelineEditor
 from ui.world_rows import inherited, tree
 from ui.writing_style import read_style, style_box
@@ -278,7 +279,7 @@ class WorldEditor:
         new = not w.get("id")
         chars = view.data.get("characters") or []
         cast = set(w.get("cast") or [])
-        self.lore = [dict(e) for e in w.get("lore") or []]
+        self.lore, secrets = split(w.get("lore"))
         mode = w.get("relationship_mode") or "qualitative"
         boxes = "".join(f'<label class="pt-check"><input type="checkbox" data-cast="{esc(c["id"])}"'
                         f'{" checked" if c["id"] in cast else ""}>{esc(c["name"])}</label>' for c in chars)
@@ -306,6 +307,7 @@ class WorldEditor:
             f'<p class="pt-dim pt-open-tip">{VIS_HELP}</p>'
             f'<div class="pt-rep" id="we-lore">{"".join(world_lore_row(e, i, chars) for i, e in enumerate(self.lore))}</div>'
             '<button class="pt-btn small" data-add-lore="1"><i class="mdi mdi-plus"></i>Add a note</button>'
+            '<div class="pt-form" id="we-secrets"></div>'
             '<div class="pt-form-actions">'
             + ('' if new else '<button class="pt-btn danger" data-delete="1">Delete</button>'
                               '<button class="pt-btn ghost" data-export="1" title="A SillyTavern World Info file '
@@ -315,6 +317,8 @@ class WorldEditor:
             '<button class="pt-btn primary" data-save="1">Save</button></div></div>', cls="pt-wide")
         self.modal.listeners.on(self.modal.panel, "click", self._on_click)
         self.modal.listeners.on(self.modal.panel, "change", self._on_change)
+        self.secrets = SecretsEditor(self.modal.panel.querySelector("#we-secrets"), secrets, people_of(view.data),
+                                     self._words, bool(view.data.get("secrets")))
         self._layers()
         box = self.modal.panel.querySelector("#we-timeline")
         d = view.data
@@ -362,13 +366,22 @@ class WorldEditor:
             f'<div class="pt-rep-row"><div class="pt-lore-top"><b class="pt-flex">{esc(e.get("name") or "Untitled")}</b>'
             f'<button class="pt-btn small" data-replace="{esc(e["id"])}">Replace here</button></div>'
             f'<p class="pt-dim">{esc(e.get("content") or "")}</p></div>'
-            for e in inherited(s.get("lore") or [], read_world_lore(p, self.lore)))
+            for e in inherited(s.get("lore") or [], self._lore()))
         p.querySelector("#we-inherited").innerHTML = (
             f'<h3 class="pt-sub">From {esc(s["name"])} <small>also true here; replace one to change it in this era '
             f'only</small></h3><div class="pt-rep">{rows or "<span class=pt-dim>No notes, or all replaced here.</span>"}</div>'
             if s else "")
 
+    def _lore(self) -> list:
+        return read_world_lore(self.modal.panel, self.lore) + self.secrets.value()
+
+    async def _words(self, truth: str, cover: str, words: list) -> dict:
+        return await Campaigns().secret_words(self.w.get("id") or self.w.get("builds_on") or "", truth, cover, words)
+
     def _on_change(self, ev) -> None:
+        look = self.secrets.change(ev.target)
+        if look:
+            spawn(look, "look at the words")
         if attr(ev.target, "id") in ("we-setting", "we-builds") or attr(ev.target, "data-wl") in ("name", "content"):
             self._layers()
 
@@ -376,6 +389,10 @@ class WorldEditor:
         """This world's own version of a setting's entry, starting as a copy with the same id."""
         e = next((x for x in self._setting().get("lore") or [] if x["id"] == entry_id), None)
         if e is None:
+            return
+        if e.get("guarded"):
+            self.secrets.add(e)
+            self._layers()
             return
         self.lore.append(dict(e))
         box = self.modal.panel.querySelector("#we-lore")
@@ -386,6 +403,13 @@ class WorldEditor:
     def _on_click(self, ev) -> None:
         if self.timeline and closest(ev, "#we-timeline") and self.timeline.click(ev.target):
             ev.preventDefault()
+            return
+        done = closest(ev, "#we-secrets") and self.secrets.click(ev.target)
+        if done:
+            ev.preventDefault()
+            if done is not True:
+                spawn(done, "suggest words")
+            self._layers()
             return
         rep = closest(ev, "[data-replace]")
         if rep:
@@ -442,7 +466,7 @@ class WorldEditor:
                   **read_style(p, "we"),
                   "relationship_mode": str(p.querySelector("#we-mode").value),
                   "cast": [attr(b, "data-cast") for b in p.querySelectorAll("[data-cast]") if b.checked],
-                  "lore": read_world_lore(p, self.lore)}
+                  "lore": self._lore()}
         if p.querySelector("#we-setting"):
             setting = bool(p.querySelector("#we-setting").checked)
             fields.update(kind="setting" if setting else "world", timeline=self.timeline.value())

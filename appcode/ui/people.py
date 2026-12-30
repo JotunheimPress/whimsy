@@ -22,6 +22,7 @@ from bff.people import People
 from ui.common import (Listeners, Modal, attr, avatar_html, beat_row, by_id, closest, download_html, esc,
                        failed, lore_row, persona_url, person_row, read_beats, read_lore, read_people,
                        spawn, toast)
+from ui.shared_secrets import SecretsEditor, people_of, split
 
 PRESET_SLIDERS = [
     ("power_dynamic", "Power dynamic", -100, 100, "◀ you hold power · they hold power ▶"),
@@ -490,7 +491,7 @@ class PresetEditor:
             sliders.append(f'<label class="pt-slider"><span>{label} · <b data-out="{key}">{val:g}</b>'
                            + (f' <small>{hint}</small>' if hint else "")
                            + f'</span><input type="range" min="{lo}" max="{hi}" step="5" value="{val:g}" data-key="{key}"></label>')
-        self.lore = [dict(e) for e in self.p.get("lore") or []]
+        self.lore, secrets = split(self.p.get("lore"))
         cur_style = self.p.get("style") or ""
         styles = "".join(f'<option value="{v}"{" selected" if v == cur_style else ""}>{t}</option>'
                          for v, t in (("", "The character's default style"), ("chat", "Chat style"),
@@ -530,6 +531,7 @@ class PresetEditor:
             'With no trigger keys it is found by meaning.</p>'
             f'<div class="pt-rep" id="pr-lore">{"".join(lore_row(e, i) for i, e in enumerate(self.lore))}</div>'
             '<button class="pt-btn small" data-add-lore="1"><i class="mdi mdi-plus"></i>Add a world note</button>'
+            '<div class="pt-form" id="pr-secrets"></div>'
             f'<div class="pt-sliders">{"".join(sliders)}</div>'
             '<div class="pt-form-actions">'
             + ('' if new else '<button class="pt-btn danger" data-delete="1">Delete</button><span class="pt-flex"></span>')
@@ -539,6 +541,9 @@ class PresetEditor:
         self.modal.listeners.on(panel, "click", self._on_click)
         self.modal.listeners.on(panel, "input", self._on_input)
         self.modal.listeners.on(panel, "change", self._on_member)
+        self.secrets = SecretsEditor(panel.querySelector("#pr-secrets"), secrets, people_of(view.data), self._words,
+                                     bool(view.data.get("secrets") and panel.querySelector("#pr-world")))
+        self._show_secrets()
         if panel.querySelector("#pr-world"):
             self._show_leave(set(self.p.get("leaves_out") or []))
         self._show_played()
@@ -554,7 +559,11 @@ class PresetEditor:
         left out of it, either way round."""
         t = ev.target
         panel = self.modal.panel
+        look = self.secrets.change(t)
+        if look:
+            spawn(look, "look at the words")
         if attr(t, "id") == "pr-world":
+            self._show_secrets()
             self._show_leave(set())
             self._show_played()
             return
@@ -652,6 +661,15 @@ class PresetEditor:
                 '<h3 class="pt-sub">This story\'s events <small>beside its era\'s timeline, each on its day</small></h3>'
                 '<div id="pr-timeline"></div>')
 
+    def _show_secrets(self) -> None:
+        """Only a campaign keeps shared secrets: a chat has nobody to keep them from. Hidden ones are still saved."""
+        world = self.modal.panel.querySelector("#pr-world")
+        self.modal.panel.querySelector("#pr-secrets").hidden = not (world and str(world.value))
+
+    async def _words(self, truth: str, cover: str, words: list) -> dict:
+        from bff.campaigns import Campaigns
+        return await Campaigns().secret_words(str(self.modal.panel.querySelector("#pr-world").value), truth, cover, words)
+
     def _picked_world(self) -> dict:
         wid = str(self.modal.panel.querySelector("#pr-world").value)
         return next((w for w in self.view.data.get("worlds") or [] if w["id"] == wid), {})
@@ -729,6 +747,12 @@ class PresetEditor:
         if closest(ev, "#pr-timeline") and self.timeline.click(ev.target):
             ev.preventDefault()
             return
+        done = closest(ev, "#pr-secrets") and self.secrets.click(ev.target)
+        if done:
+            ev.preventDefault()
+            if done is not True:
+                spawn(done, "suggest words")
+            return
         if closest(ev, "[data-add-open]"):
             ev.preventDefault()
             box = self.modal.panel.querySelector("#pr-opening")
@@ -779,7 +803,7 @@ class PresetEditor:
                   "style": str(panel.querySelector("#pr-style").value),
                   "scene_beats": read_beats(panel),
                   "people": read_people(panel),
-                  "lore": [e for e in read_lore(panel, self.lore) if e["content"].strip()]}
+                  "lore": [e for e in read_lore(panel, self.lore) if e["content"].strip()] + self.secrets.value()}
         if panel.querySelector("#pr-world"):
             fields.update({"world_id": str(panel.querySelector("#pr-world").value),
                            "start_location": str(panel.querySelector("#pr-start-loc").value).strip(),

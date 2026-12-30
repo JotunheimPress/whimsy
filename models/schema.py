@@ -151,6 +151,10 @@ class LorebookEntry(BaseModel):
     tags: List[str] = []
     visibility: str = "public"           # public | family | restricted | narrator | undiscovered
     access: List[str] = []               # card ids that know it from the start
+    # A shared secret (SHARED_SECRETS_PLAN.md): `content` is the truth, `cover` what those who know it say instead,
+    # `keys` the words that give it away. Always restricted, so a reader that doesn't know `guarded` hides it too.
+    guarded: bool = False
+    cover: str = ""
     # Phase 7: what another app wrote on the entry that Whimsy doesn't use, kept so it goes
     # back out on export: the source's own `extensions`, plus its unmapped top-level keys
     # under "_card" (a V2/V3 character_book) or "_st" (a SillyTavern World Info file).
@@ -162,6 +166,12 @@ class LorebookEntry(BaseModel):
         # An unknown label must not widen access: it reads as narrator-only.
         v = str(v or "public").strip().lower()
         return v if v in LORE_VISIBILITY else "narrator"
+
+    @model_validator(mode="after")
+    def _guarded_is_restricted(self) -> "LorebookEntry":
+        if self.guarded:
+            self.visibility = "restricted"
+        return self
 
 
 class CharacterBook(BaseModel):

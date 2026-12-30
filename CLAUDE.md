@@ -251,6 +251,7 @@ async exports are awaited directly, sync ones get `_async`; never destroy a prox
 | `ui/discover.py` · `ui/profile.py` | the **Cast** page (People): filtered by world, campaign and tag · a cast member's profile (greetings, start / continue a chat, worlds and campaigns) |
 | `ui/chat.py` · `ui/chats.py` | a chat (bubbles, streaming + Stop, swipes, the roleplay bar, scene buttons) · all chats |
 | `ui/studio.py` | the card editor: every V2/V3 field, greetings, lorebook, People, scene buttons, portrait, import / export / convert |
+| `ui/shared_secrets.py` | **Shared secrets** in the editors of a World, an era and a campaign (SHARED_SECRETS_PLAN.md): lore entries with `guarded` and `cover`, over `services/secret_words.py` (words to suggest, too common, refusals). `LorebookEntry` must keep both fields: every save sends the lore back whole. No browser |
 | `ui/style_pick.py` | the Style picker beside Generate portraits: its options, no browser |
 | `ui/people.py` | personas + scenarios (presets) |
 | `ui/campaigns.py` · `ui/campaign.py` · `ui/worlds.py` | campaign list + wizard · one campaign (story, cast circles, scene, saves) · world + lorebook editor |
