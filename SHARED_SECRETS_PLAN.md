@@ -38,17 +38,22 @@ None.
   scratch narrative_engine: a secret written, refused without words, read back and removed, on an era and on a campaign,
   no console errors; a save that changes nothing keeps every field; the playthrough's Campaign tab hides it.
 
-### [ ] S-2: The page shows who is answering
+### [x] S-2: The page shows who is answering
 - Files: `services/campaign_view.py`, the campaign page, tests
 - Check: tests for the `writing` event, for a stream without one (as today), and for stopping halfway; a browser run.
 - Needs: narrative_engine S-4
 - Ticket: #43
+- Done 2026-12-30: `tests/test_secrets_in_play.py`, and the whole suite → 703 passed, 1 skipped; 13 deliberate breakages
+  for S-2 and S-3, all caught, one after its test was made stricter. In a browser on a scratch narrative_engine with a scripted model: each writer
+  named in turn, a stopped turn stored nothing and gave the words back, and a turn with nothing to keep names nobody.
 
-### [ ] S-3: The player can let someone in on it
+### [x] S-3: The player can let someone in on it
 - Files: the campaign page, `services/ne_client.py`, tests
 - Check: after it, that character is listed as knowing; a refusal is shown in plain words.
 - Needs: S-1, narrative_engine S-5
 - Ticket: #44
+- Done 2026-12-30: the same tests and browser run: someone let in is listed as knowing, here and in the service's own
+  export; the button goes when nobody is left; a refusal is shown in the service's words.
 
 ### [ ] S-4: Live (changes a running service: ask first)
 - What: tag a rollback image, then rebuild, after narrative_engine's S-7. Start it with `WHIMSY_NPC_MAKER=on`, as it runs now.
@@ -73,3 +78,7 @@ None.
 - **D-7: Also refused:** a secret nobody knows, one without the truth, and a word under 3 letters, which would be found in
   nearly every sentence. A word in more than 5 sentences is only warned about. (Claude)
 - **D-8: On a campaign the form shows only when it is in an era.** A chat has nobody to keep a secret from. (Claude)
+- **D-9: A character's words still appear as they are written,** not only when their part is ready (D-3 said the latter):
+  the service sends a guarded part sentence by sentence, already checked. "{name} is answering…" stands below. (Claude)
+- **D-10: Letting someone in is in the Scene tab, under "What you know",** which is where the player's secrets are, with who
+  knows each and its cover story. Only secrets the player's own character knows are there. (Claude)

@@ -332,7 +332,9 @@ class Campaigns:
         st = view["state"]
         portraits = {mid: m["card_id"] for mid, m in (st.get("cast") or {}).items() if m.get("card_id") in faces}
         found = set(st.get("discovered_secret_ids") or [])
-        known = [{"id": f["id"], "name": f.get("title") or f["id"], "content": f.get("content", "")}
+        known = [{"id": f["id"], "name": f.get("title") or f["id"], "content": f.get("content", ""),
+                  **({"guarded": True, "cover": f.get("cover") or "", "known_by": f.get("known_by") or []}
+                     if f.get("guarded") else {})}
                  for f in exported.get("facts") or [] if f.get("visibility") != "public" or f["id"] in found]
         persona = ({"id": player["id"], "name": player.get("name") or "You", "has_image": bool(player.get("image"))}
                    if player else {"id": "", "name": "You", "has_image": False})
@@ -381,6 +383,21 @@ class Campaigns:
             return _failed(exc)
         return {"ok": True, "member": campaign_view.member(r.get("member") or {}), "revision": r.get("revision"),
                 "card_id": r.get("template_id") or ""}
+
+    async def let_in(self, campaign_id: str, member_id: str, fact_id: str) -> dict:
+        """Let someone in the story in on a shared secret (SHARED_SECRETS_PLAN.md D-4): they know it from now on."""
+        from services import campaign_view
+
+        cur = await self._cur()
+        if cur is None:
+            return SIGNED_OUT
+        if not member_id or not fact_id:
+            return {"ok": False, "error": "choose who to let in on it"}
+        try:
+            r = await campaign_view.ne(cur).change_cast(campaign_id or "", member_id, {"action": "tell", "fact_id": fact_id})
+        except Exception as exc:  # noqa: BLE001
+            return _failed(exc)
+        return {"ok": True, "revision": r.get("revision")}
 
     async def drift(self, campaign_id: str, action: str) -> dict:
         """Accept or dismiss the warning that the story and the scene disagree. narrative_engine settles it by
