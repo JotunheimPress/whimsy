@@ -175,6 +175,14 @@ class Campaigns:
             if mid not in c["state"]["cast"]:
                 return problem(404, "not-found", "that character isn't in this campaign")
             mm = c["state"]["cast"][mid]
+            if body.get("action") == "tell":                    # service._tell, for a shared secret
+                f = next((f for f in self.facts if f["id"] == body.get("fact_id")), None)
+                if f is None:
+                    return problem(404, "not-found", "no such fact in this world")
+                if mid in f["known_by"]:
+                    return problem(400, "refused", f"{mm['display_name']} already knows it")
+                f["known_by"].append(mid)
+                return httpx.Response(200, json={"member": mm, "revision": self.bump(c), "template_id": ""})
             if body.get("template_id"):
                 mm["template_id"] = body["template_id"]
             elif body.get("create_template"):                   # a template made from what the campaign knows

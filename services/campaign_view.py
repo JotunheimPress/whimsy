@@ -56,13 +56,16 @@ def view(v: Dict[str, Any]) -> Dict[str, Any]:
 
 def turn_event(event: str, data: Any) -> Optional[Dict[str, Any]]:
     """One SSE event of a turn or Write for me as the dict the page reads: `{"token"}` for text, `{"retry":
-    True}` (the shown text starts again), `done` and `update` with their cast renamed, `{"error"}`. None for
+    True}` (the shown text starts again), `{"writing": name}` before each character's part of a turn a shared secret is
+    kept in ("" for the narrator), `done` and `update` with their cast renamed, `{"error"}`. None for
     anything else."""
     data = data if isinstance(data, dict) else {}
     if event == "text":
         return {"token": str(data.get("delta") or "")}
     if event == "retry":
         return {"retry": True}
+    if event == "writing":
+        return {"writing": str(data.get("name") or "")}
     if event == "error":
         from services.ne_client import screen_words
         return {"error": screen_words(str(data.get("error") or data.get("detail") or "the story engine stopped"))}

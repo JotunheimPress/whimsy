@@ -1,5 +1,5 @@
-"""Shared secrets (SHARED_SECRETS_PLAN.md S-1): what some characters know and keep from everyone else, in the editors of
-a world, an era and a campaign. Each is a lore entry with `guarded` and `cover`, kept apart from the ordinary notes.
+"""Shared secrets (SHARED_SECRETS_PLAN.md): what some characters know and keep from everyone else, in the editors of
+a world, an era and a campaign (S-1), and in play: who is answering (S-2), and letting someone in on one (S-3). Each is a lore entry with `guarded` and `cover`, kept apart from the ordinary notes.
 
 Plain Python with no browser imports, so the tests can run it (tests/test_shared_secrets.py); `SecretsEditor` is given
 the element it lives in, as ui/timeline.py's editor is.
@@ -147,3 +147,40 @@ class SecretsEditor:
                     text = text or "Nothing more to suggest. Write the truth first, or add your own words."
         out.textContent = text
         out.hidden = not text
+
+
+# --- in play ------------------------------------------------------------------------------------------------
+def answering(name: str) -> str:
+    return f"{name} is answering…" if name else "The narrator is writing…"
+
+
+def can_learn(k: dict, cast: dict) -> list:
+    """The members still in the story who don't know it, those in the scene first."""
+    known = set(k.get("known_by") or [])
+    order = {"present": 0, "nearby": 1}
+    return sorted((m for m in cast.values() if m["status"] == "active" and m["id"] not in known and "*" not in known),
+                  key=lambda m: (order.get(m["presence"], 2), m["display_name"].lower()))
+
+
+def known_html(k: dict, cast: dict) -> str:
+    """One thing the player's character knows, in the Scene tab: with a shared secret, who else does and what the rest hear."""
+    row = f'<b>{esc(k["name"])}</b> <span class="pt-dim">{esc(k["content"])}</span>'
+    if not k.get("guarded"):
+        return f"<li>{row}</li>"
+    who = ", ".join(cast[i]["display_name"] for i in k.get("known_by") or [] if i in cast) or "nobody else"
+    return (f'<li>{row}<br><span class="pt-tag">shared secret</span> <span class="pt-dim">Known by {esc(who)}.'
+            + (f' The others are told: “{esc(k["cover"])}”' if k.get("cover") else "") + '</span>'
+            + (f'<br><button type="button" class="pt-btn small" data-let-in="{esc(k["id"])}">Let someone in on it…</button>'
+               if can_learn(k, cast) else "") + '</li>')
+
+
+def let_in_html(k: dict, cast: dict) -> str:
+    where = {"present": "here", "nearby": "nearby"}
+    opts = "".join(f'<option value="{esc(m["id"])}">{esc(m["display_name"])} ({where.get(m["presence"], "away")})</option>'
+                   for m in can_learn(k, cast))
+    return (f'<div class="pt-form pt-pad"><h2>Let someone in on it</h2><p><b>{esc(k["name"])}</b></p><p class="pt-dim">{esc(k["content"])}</p>'
+            '<p class="pt-dim">From their next reply they know the truth and may speak of it. Nothing is added to the story, so '
+            'say how they learned it if it matters. Going back to an earlier point in Saves undoes it.</p>'
+            f'<label>Who learns it<select id="sec-who"><option value="">Choose…</option>{opts}</select></label>'
+            '<div class="pt-form-actions"><button class="pt-btn ghost" data-close="1">Cancel</button>'
+            '<button class="pt-btn primary" data-tell="1">Let them in on it</button></div></div>')

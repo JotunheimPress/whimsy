@@ -82,6 +82,7 @@ def _set_suggest(cid: str, on: bool) -> None:
         pass
 from ui.cast_filter import PRESENCE_FILTERS, TIER_FILTERS, is_filtered, select
 from ui.chat import md
+from ui.shared_secrets import answering, known_html, let_in_html
 from ui.timeline import day_name
 from ui.common import (Listeners, Modal, attr, avatar_html, by_id, closest, download_json, esc, failed,
                        persona_url, portrait_url, spawn, toast)
@@ -631,7 +632,7 @@ class CampaignView:
                                        f'<div class="pt-bubble">{md(shown)}</div></div></div>')
             box.insertAdjacentHTML("beforeend", '<div class="pt-msg narrator live" id="cg-live"><div class="pt-msg-col">'
                                    '<div class="pt-bubble"><span class="pt-typing"><i></i><i></i><i></i></span></div>'
-                                   '</div></div>')
+                                   '<div class="pt-writing" role="status"></div></div></div>')
             box.scrollTop = box.scrollHeight
         self._set_streaming(True)
         acc, done, error, stopped = "", None, "", False
@@ -654,6 +655,11 @@ class CampaignView:
                     live = by_id("cg-live")
                     if live:
                         live.querySelector(".pt-bubble").innerHTML = '<span class="pt-typing"><i></i><i></i><i></i></span>'
+                elif "writing" in ev:              # a shared secret is kept: each character is written alone, in turn
+                    live = by_id("cg-live")
+                    if live:
+                        live.querySelector(".pt-writing").textContent = answering(ev["writing"])
+                        box.scrollTop = box.scrollHeight
                 elif "error" in ev:
                     error = str(ev["error"])
                 elif ev.get("done"):
@@ -909,8 +915,7 @@ class CampaignView:
             f'{" checked" if m["presence"] == "present" else ""}>{esc(m["display_name"])}</label>'
             for m in sorted(cast.values(), key=lambda m: m["display_name"].lower())
             if m["role"] != "player" and m["status"] != "archived")
-        known = "".join(f'<li><b>{esc(k["name"])}</b> <span class="pt-dim">{esc(k["content"])}</span></li>'
-                        for k in self.data.get("known") or [])
+        known = "".join(known_html(k, cast) for k in self.data.get("known") or [])
         summary = self.data.get("summary") or ""
         return ('<div class="pt-form">'
                 f'<label>Place<input type="text" id="cg-place" value="{esc(st.get("location") or "")}" maxlength="120"></label>'
@@ -1040,6 +1045,10 @@ class CampaignView:
             return
         if closest(ev, "[data-retake]"):
             self._retake()
+            return
+        let = closest(ev, "[data-let-in]")
+        if let:
+            LetIn(self, attr(let, "data-let-in"))
             return
         dr = closest(ev, "[data-drift]")
         if dr:
@@ -1437,6 +1446,42 @@ class MovePicker:
         self.view.scen, self.view.times = {}, {}
         await self.view.load()
         spawn(self.view.app.refresh(), "shell")
+
+
+class LetIn:
+    """Someone in the story learns a shared secret, by the player's own choice (SHARED_SECRETS_PLAN.md D-4)."""
+
+    def __init__(self, view: CampaignView, fact_id: str) -> None:
+        self.view, self.fact, self.busy = view, fact_id, False
+        k = next((x for x in view.data.get("known") or [] if x["id"] == fact_id), None)
+        if k is None:
+            return
+        self.modal = Modal(let_in_html(k, view.data["state"].get("cast") or {}))
+        self.modal.listeners.on(self.modal.panel, "click", self._on_click)
+
+    def _on_click(self, ev) -> None:
+        if not closest(ev, "[data-tell]") or self.busy:
+            return
+        who = str(self.modal.panel.querySelector("#sec-who").value)
+        if not who:
+            toast("Choose who learns it first.", "info")
+        elif self.view.streaming:
+            toast("Wait until the reply is finished.", "info")
+        else:
+            self.busy = True
+            spawn(self._tell(who), "let them in on it")
+
+    async def _tell(self, who: str) -> None:
+        name = self.view._member(who).get("display_name", "")
+        try:
+            r = await Campaigns().let_in(self.view.cid, who, self.fact)
+        finally:
+            self.busy = False
+        if failed(r, "let them in on it"):
+            return
+        self.modal.close()
+        toast(f"{name} knows it now.", "success")
+        await self.view.load()
 
 
 class MergePicker:

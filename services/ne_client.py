@@ -41,7 +41,7 @@ TIMEOUT = 5.0                      # a call, and a stream until its answer start
 MODEL_TIMEOUT = 300.0              # a call that runs the model before it answers (MODEL_OPS)
 FILE_TIMEOUT = 120.0               # a whole file in or out (FILE_OPS)
 HUB_TIMEOUT = 25.0                 # looking in or adding from a content hub (HUB_OPS)
-STREAMS = ("text", "retry", "update", "done", "error")
+STREAMS = ("text", "retry", "writing", "update", "done", "error")
 DOWN = "The story engine isn't answering. Try again in a moment."
 CUT = "The story engine stopped partway. Try again."
 
